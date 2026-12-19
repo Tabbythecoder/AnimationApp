@@ -6,7 +6,7 @@ Hướng dẫn bản Preview. Xem [Bàn giao và việc còn dở](../BAN-GIAO.m
 
 ## Chạy ứng dụng
 
-Bản desktop cần Node.js 22.16 trở lên, Electron và FFmpeg có libx264. Trong thư mục dự án, chạy `./start` hoặc mở `dist/MotionManga.AppImage`. AppImage cho Linux x86_64 cần thêm bsdtar. Nếu thiếu Electron, launcher có thể thử bản runtime đi kèm Code. Đã thử đường chạy dự phòng với hồ sơ Electron tạm.
+Bộ cài desktop đã có Electron và FFmpeg. Trên Linux, có thể mở `AnimationApp-x86_64.AppImage` sau khi cấp quyền thực thi. Để chạy từ mã nguồn, xem [hướng dẫn phát triển](development.md).
 
 Có thể mở `browser.html` trực tiếp trong Chromium để chỉnh sửa ngoại tuyến. Lưu JSON rồi dùng CLI để xuất video. Trình duyệt dùng WebGL 2 cho Layer Preview và tự chuyển sang Canvas 2D nếu không lấy được context WebGL. FFmpeg trên desktop và CLI xử lý định dạng ảnh, âm thanh và mã hóa MP4. JavaScript tính hình học, mask, pose và ghép khung hình.
 
@@ -125,9 +125,11 @@ FK xoay lớp và các con khi kéo chuột. IK kéo pivot của lớp con đế
 
 ## Điều khiển cửa sổ đang chạy
 
-Với bản Electron, mở từ menu Motion Manga hoặc chạy ./start. Nếu còn mở bản cũ, lưu dự án rồi khởi động lại một lần. Nút Codex và sáu ký tự bên cạnh biểu thị phiên điều khiển đã bật. Bấm nút để ngắt hoặc kết nối lại. Với browser.html trong Chromium, tải lại sau khi lưu, bấm Connect Codex, chọn đúng thư mục ~/animationapp/work/live và cấp quyền đọc ghi cho thư mục này. Tạo thư mục bằng `mkdir -p work/live` nếu giải nén bản nguồn. Giữ tab trình duyệt hoạt động để tránh bị tạm dừng.
+Mở AnimationApp từ menu ứng dụng hoặc chạy `npm start` trong bản nguồn. Nếu còn mở bản cũ, lưu dự án rồi khởi động lại một lần. Nút Codex và sáu ký tự bên cạnh biểu thị phiên điều khiển đã bật. Bấm nút để ngắt hoặc kết nối lại. Với browser.html trong Chromium, tải lại sau khi lưu, bấm Connect Codex, chọn đúng thư mục ~/animationapp/work/live và cấp quyền đọc ghi cho thư mục này. Tạo thư mục bằng `mkdir -p work/live` nếu giải nén bản nguồn. Giữ tab trình duyệt hoạt động để tránh bị tạm dừng.
 
-Trong Codex, yêu cầu dùng `./manga live status` trước khi sửa. Lệnh live dùng dự án trong bộ nhớ, kể cả phần chưa lưu. Khi có nhiều cửa sổ, dùng `./manga live --session ABCDEF status` với mã thực trên thanh menu. Ví dụ sau cần một lớp ảnh ở chỉ số 0.
+Để kết nối từ CLI mã nguồn tới bản đã cài, dùng `./manga live --installed status` và thêm `--installed` ngay sau `live` cho các lệnh tiếp theo. Bản đã cài lưu phiên trong thư mục dữ liệu ứng dụng `motion-manga/live`.
+
+Với bản chạy từ mã nguồn, yêu cầu dùng `./manga live status` trước khi sửa. Lệnh live dùng dự án trong bộ nhớ, kể cả phần chưa lưu. Khi có nhiều cửa sổ, dùng `./manga live --session ABCDEF status` với mã thực trên thanh menu. Ví dụ sau cần một lớp ảnh ở chỉ số 0.
 
 ```bash
 cd ~/animationapp
@@ -149,7 +151,7 @@ cd ~/animationapp
 
 canvas chụp riêng canvas gồm phần phủ của trình biên tập. preview xuất một khung sạch qua JavaScript và FFmpeg. render dùng FFmpeg. save và canvas yêu cầu tên tệp mới. Các sửa đổi cập nhật trên màn hình và có thể hoàn tác. Không tự lưu xuống tệp gốc. Nếu có người sửa cùng lúc, lệnh cập nhật cũ bị từ chối. Khi hết thời gian đợi, đọc lại status và list trước khi thử lại.
 
-Kênh cục bộ dùng tệp lệnh và phản hồi trong work/live, không mở cổng mạng và không chạy mã tùy ý từ yêu cầu. Tiến trình có quyền ghi vào thư mục này có thể đọc và chỉnh dự án qua các lệnh hỗ trợ. Không chia sẻ thư mục live. Ngắt kết nối khi không sử dụng.
+Kênh cục bộ dùng tệp lệnh và phản hồi trong thư mục phiên, không mở cổng mạng và không chạy mã tùy ý từ yêu cầu. Tiến trình có quyền ghi vào thư mục này có thể đọc và chỉnh dự án qua các lệnh hỗ trợ. Không chia sẻ thư mục live. Ngắt kết nối khi không sử dụng.
 
 ## Codex CLI
 
@@ -184,4 +186,4 @@ Mã nguồn [Stretchy Studio](https://github.com/MangoLion/stretchystudio) nằm
 
 ## Kiểm thử
 
-Chạy `./build-web.sh` sau khi sửa giao diện. Có thể build bằng Node khi không có esbuild. `npm test` chạy kiểm thử thuật toán, sự kiện giao diện với DOM mô phỏng, CLI live và quy trình tách ảnh đến xuất MP4. `bash tests/all.sh` còn tạo AppImage và kiểm tra lại CLI trong gói. Build cần gcc, libarchive, tar và Git. Các bài kiểm thử cũ dùng Pillow được giữ riêng. Cần kiểm tra trực tiếp trên máy có màn hình để đánh giá độ mượt, màu và thao tác bút.
+Chạy `./build-web.sh` sau khi sửa giao diện. Có thể build bằng Node khi không có esbuild. `npm test` chạy kiểm thử thuật toán, sự kiện giao diện với DOM mô phỏng, CLI live và quy trình tách ảnh đến xuất MP4. `bash tests/all.sh` còn dựng bộ cài Linux và kiểm tra FFmpeg đi kèm. Các bài kiểm thử cũ dùng Pillow được giữ riêng. Cần kiểm tra trực tiếp trên máy có màn hình để đánh giá độ mượt, màu và thao tác bút.

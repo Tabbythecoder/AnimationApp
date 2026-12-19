@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 function run(cmd, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: "inherit" });
+    const child = spawn(cmd, args, { stdio: "inherit", env:{...process.env,XDG_CONFIG_HOME:tmp,APPDATA:tmp} });
     child.on("error", reject);
     child.on("close", code => code ? reject(Error("Exit " + code)) : resolve());
   });
@@ -56,6 +56,11 @@ try {
     return fs.readFile(out, "utf8");
   };
   const json = async (...args) => JSON.parse(await call(...args));
+  const installed=await localStore(path.join(tmp,"motion-manga","live"));
+  try {
+    await installed.write("heartbeat",{time:Date.now(),host:"desktop"});
+    assert.deepEqual(await json("--installed","sessions"),[{id:installed.id,host:"desktop"}]);
+  } finally { await installed.close(); }
   await run("ffmpeg", [
     "-v", "error", "-f", "lavfi", "-i", "color=white:s=320x180", "-frames:v", "1",
     path.join(tmp, "Background.png"),

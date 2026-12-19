@@ -7,21 +7,39 @@ on:
 permissions:
   contents: read
 jobs:
+  windows-media:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y g++-mingw-w64-x86-64-posix nasm
+          bash packaging/media.sh win32
+      - uses: actions/upload-artifact@v6
+        with:
+          name: media-win32
+          path: build/media-win32/
+          retention-days: 1
+          if-no-files-found: error
   editor:
+    needs: windows-media
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - run: git submodule update --init upstream/stretchystudio
@@ -30,12 +48,62 @@ jobs:
           for file in *.js *.mjs *.cjs manga; do node --check "$file"; done
           bash build-web.sh
           node --check web-bundle.js
+      - name: Install FFmpeg on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - name: Install FFmpeg on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install ffmpeg --yes --no-progress
+      - run: ffmpeg -version
       - name: Core tests
         run: node --test test.mjs tests/advanced.mjs tests/quality.mjs tests/projects.mjs
       - name: CLI, live editor and video export
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg
           node tests/live.mjs
           bash tests/manual.sh
+      - name: Install pinned build tools
+        run: |
+          npm ci --ignore-scripts
+          node node_modules/electron/install.js
+      - name: Build and test Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y libarchive-tools desktop-file-utils nasm xvfb
+          bash package.sh
+          bash tests/package.sh
+          xvfb-run -a node tests/installed.mjs dist/production/linux-unpacked/animationapp x11
+          docker run --rm -e BUILDER_UID="$(id -u)" -v "$PWD/packaging:/build/packaging:ro" -v "$PWD/dist:/build/dist" \
+            archlinux:base-devel bash -ec '
+              useradd -m -u "$BUILDER_UID" builder
+              runuser -u builder -- bash /build/packaging/arch.sh'
+          cd dist/production
+          sha256sum AnimationApp-x86_64.AppImage AnimationApp-amd64.deb AnimationApp-x86_64.pkg.tar.zst AnimationApp-media-source.tar.gz > linux.sha256
+      - uses: actions/download-artifact@v6
+        if: runner.os == 'Windows'
+        with:
+          name: media-win32
+          path: build/media-win32
+      - name: Build, install and uninstall Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./packaging/windows.ps1
+      - name: Hash Windows installer
+        if: runner.os == 'Windows'
+        run: cd dist/production && sha256sum AnimationApp-Setup-x64.exe > windows.sha256
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AnimationApp-${{ runner.os }}
+          path: |
+            dist/production/*.exe
+            dist/production/*.AppImage
+            dist/production/*.deb
+            dist/production/*.pkg.tar.zst
+            dist/production/AnimationApp-media-source.tar.gz
+            dist/production/*.sha256
+          if-no-files-found: error
+          retention-days: 7

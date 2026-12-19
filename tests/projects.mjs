@@ -99,3 +99,24 @@ test("Blend, matte, inversion, pin displacement, blur and camera depth reach ren
   n.blur=true;key(n,0,"x",0);key(n,1000,"x",5);
   assert.equal(drawList(p,500).filter(op=>op.layer===n).length,4);
 });
+test("Recovery keeps the good backup through the first save, even with a missing manifest",async t=>{
+  const dir=temp(t),file=path.join(dir,"scene.json");
+  const desk=catalog(dir,{showMessageBox:async()=>({response:1})},null,null);
+  writeProject(fixture(),file,true);
+  writeProject({...fixture(),name:"Second"},file,true);
+  fs.writeFileSync(file,"{");
+  const recovered=await desk("drop",{file});
+  assert.equal(recovered.project.name,"Motion");
+  await desk("save",{...recovered.item,project:{...recovered.project,name:"Restored"}});
+  assert.equal(readProject(file+".bak").name,"Motion");
+  assert.equal(readProject(file).name,"Restored");
+  const reopened=await desk("open",recovered.item);
+  await desk("save",{...reopened.item,project:fixture()});
+  assert.equal(readProject(file+".bak").name,"Restored");
+  fs.unlinkSync(file);
+  const missing=await desk("open",reopened.item);
+  assert.equal(missing.project.name,"Restored");
+  assert.equal(missing.item.portable,true);
+  await desk("save",{...missing.item,project:missing.project});
+  assert.ok(fs.readFileSync(file,"utf8").includes("$media"));
+});

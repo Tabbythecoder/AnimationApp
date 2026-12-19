@@ -1,7 +1,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 
-export const liveRoot = path.join(
+export const liveRoot = import.meta.dirname === "/usr/lib/animationapp"
+  ? path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), ".local", "state"), "animationapp", "live")
+  : path.join(
   process.env.APPIMAGE && process.env.APPDIR
     ? path.dirname(path.dirname(process.env.APPIMAGE))
     : process.env.MOTION_MANGA_ROOT || import.meta.dirname,

@@ -1,3 +1,4 @@
+import {ffmpeg} from "./media.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
@@ -5,10 +6,10 @@ import { analyse } from "./rhythm.js";
 const exec = promisify(execFile);
 export async function soundtrack(file) {
   const convert = async (args) => {
-    const opts = { encoding: "buffer", maxBuffer: 32 * 1024 * 1024 };
+    const opts = { windowsHide: true, encoding: "buffer", maxBuffer: 32 * 1024 * 1024 };
     return (
       await exec(
-        "ffmpeg",
+        ffmpeg(),
         [
           "-v",
           "error",
