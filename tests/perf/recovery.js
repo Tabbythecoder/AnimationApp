@@ -1,0 +1,17 @@
+window.confirm=()=>false;
+prefs.autosave=1;
+await importPng();
+await goHome();check(!atHome,"Cancelled close");
+await click("modes","Masking");await click("right","Brush");
+await drag([[100,100],[180,110]]);
+const saved=current().selection;check(saved,"Mask");
+await sleep(1600);
+window.confirm=()=>true;await goHome();
+await click("home","Recover");
+await dialog.querySelector("section button").onclick({});
+check(!atHome&&current().selection===saved&&dirty()&&!entry,"Recovered");
+await save();check(!dirty(),"Saved");
+await click("modes","Animation");await click("right","◇ Set key");
+check(dirty(),"Edit");await control("undo");check(!dirty(),"Undo to saved state");
+await control("redo");check(dirty(),"Redo changed");
+result.recovered=true;

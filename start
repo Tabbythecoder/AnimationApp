@@ -1,0 +1,26 @@
+#!/bin/bash
+set -eu
+root=$(dirname "$(realpath "$0")")
+if [[ ${1:-} == --cli ]];then shift;exec "$root/manga" "$@";fi
+export MOTION_MANGA_ROOT="$root"
+cd "$root"
+if [[ -x node_modules/.bin/electron ]];then exec node_modules/.bin/electron .;fi
+for e in electron electron43 electron42 electron41 electron40; do
+ if command -v "$e" >/dev/null;then exec "$e" .;fi
+done
+# Local development fallback. Use a private copy, never modify Code.
+if [[ -x /usr/share/code/code ]];then
+ tmp=$(mktemp -d)
+ trap 'rm -rf "$tmp"' EXIT
+ mkdir -p "$tmp/resources"
+ cp --reflink=auto /usr/share/code/code "$tmp/electron"
+ for lib in /usr/share/code/*; do
+  case "$lib" in */resources|*/code) continue;; esac
+  ln -s "$lib" "$tmp/"
+ done
+ ln -s "$root" "$tmp/resources/app"
+ "$tmp/electron"
+else
+ echo 'Install Electron with sudo pacman -S electron' >&2
+ exit 1
+fi

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Version=1.0
+Name=Motion Manga
+Type=Application
+Exec=MotionManga.AppImage
+Icon=motion-manga
+Terminal=false
+Categories=Graphics;2DGraphics;

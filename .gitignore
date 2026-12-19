@@ -1,0 +1,46 @@
+# Local scenes, previews, exports, build products and browser bundles
+/work/
+/dist/
+/build/
+/out/
+/browser.html
+/web-bundle.js
+*.AppImage
+*.exe
+*.deb
+*.pkg.tar.*
+*.mp4
+*.webm
+*.psd
+*.bak
+*.tmp
+*.log
+*.tar.gz
+# Local tools, mirrors, downloaded models and dependency trees
+/vendor/
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+*.safetensors
+*.ckpt
+*.onnx
+*.bin
+.cache/
+coverage/
+# Credentials and machine-specific files
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+.npmrc
+.aws/
+.codex/
+.agents/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

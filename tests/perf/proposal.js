@@ -1,0 +1,18 @@
+await control("open",[],input);
+await loaded();
+check(mode==="Masking"&&current().draftCurve.codex,"Open proposal");
+await decoded(current().selection);draw();
+check(previewAt(150,90)[3]===255&&previewAt(10,10)[3]===0,"Overlay");
+await click("right","Reject");
+check(!current().selection&&!current().draftCurve,"Reject");
+await control("undo");
+await click("right","Edit proposal");
+check(points.length>=3&&maskTool==="Bézier","Editable proposal");
+const count=points.length;
+await drag([[150,20]],{shiftKey:true});check(points.length===count+1,"Insert");
+await drag([[150,20]],{altKey:true});check(points.length===count,"Delete");
+await control("undo");await control("undo");await control("undo");
+await decoded(current().selection);
+await click("right","Accept");
+check(current().curve&&p.layers.length===2,"Accept");
+await control("undo");check(current().draftCurve.codex,"Undo accept");

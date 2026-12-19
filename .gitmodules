@@ -1,0 +1,6 @@
+[submodule "upstream/stretchystudio"]
+	path = upstream/stretchystudio
+	url = https://github.com/MangoLion/stretchystudio.git
+[submodule "upstream/see-through"]
+	path = upstream/see-through
+	url = https://github.com/shitagaki-lab/see-through.git

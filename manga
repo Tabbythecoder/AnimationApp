@@ -1,0 +1,250 @@
+#!/usr/bin/env node
+import { readProject, writeProject, isPortable } from "./project-files.js";
+import { inspect, traceRegion, checkPath, align, propose, flatten } from "./outline.js";
+import { soundtrack } from "./sound.js";
+import { syncBeats } from "./rhythm.js";
+import { fromParts, decompose } from "./bridge.js";
+import { suggestion, warning, checkLocks } from "./rigging.js";
+import { externalMask } from "./pixels.js";
+import { copyState } from "./raster-data.js";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  appendScene,
+  key,
+  rig,
+  layer,
+  framePose,
+  reparent,
+  movePivot,
+  sceneAt,
+  point,
+  preset,
+  validate,
+} from "./engine.js";
+import { add, raster, render, save } from "./backend.js";
+const [cmd, file, ...args] = process.argv.slice(2);
+const [index, a, b, c, d] = args;
+async function run() {
+  if (cmd === "live")
+    return (await import("./live-client.js")).live(process.argv.slice(3));
+  if (!file || cmd === "help")
+    return console.log(`manga COMMAND PROJECT [ARGS]
+live help    Control the running app
+ai new.json input.png | parts new.json optimized/ [original.png]
+import new.json image... | add project.json image...
+mesh INDEX on|off | append OTHER.json [FADE_MS] | audio FILE | mute | sync INDEX | restore INDEX
+source INDEX NEW.png | layer INDEX NEW.png | inspect INDEX [spans] | trace INDEX X Y [TOLERANCE]
+propose INDEX POINTS_JSON [RADIUS [SENSITIVITY]] | accept INDEX NAME
+list | check | suggest INDEX [X Y] | mask INDEX OUT.png | selection INDEX MASK.png | rig | bone NAME X Y [PARENT_INDEX]
+bind INDEX PARENT_INDEX(-1 clears) [MS] | pivot INDEX X Y [MS]
+split INDEX NAME '[[x,y],[x,y],[x,y]]' | clone INDEX DX DY POLYGON_JSON
+key INDEX MS PROPERTY VALUE [EASING] | ease INDEX MS PROPERTY EASING
+preset INDEX MS Hair|Blink|Breath|Beat|Head|Hand|Cloth|Sweat|Tear|Pan|Zoom|Parallax|Anticipation|Follow-through [BPM] | settings DURATION_MS FPS HEIGHT
+draft video.mp4 | preview frame.png [MS] | render video.mp4 [audio] | save copy.json | portable NEW_FOLDER
+Use camera as INDEX for camera keys. Mutations save automatically.`);
+  if (cmd === "ai" || cmd === "parts") {
+    if (!index || fs.existsSync(file))
+      throw Error("Provide a new project path and source");
+    const project =
+      cmd === "ai" ? await decompose(index) : await fromParts(index, a);
+    fs.writeFileSync(file, JSON.stringify(project), { flag: "wx" });
+    return;
+  }
+  if (cmd === "import" && (fs.existsSync(file) || !args.length))
+    throw Error("Choose a new project path and input image");
+  let p =
+    cmd === "import"
+      ? null
+      : readProject(file);
+  const before = p && p.layers.some(l=>l.locked||l.shapeLock) && copyState(p);
+  function get(i) {
+    const n = i === "camera" ? p.camera : p.layers[Number(i)];
+    if (!n) throw Error("Unknown layer " + i);
+    return n;
+  }
+  switch (cmd) {
+    case "import":
+    case "add":
+      for (const f of args) p = await add(p, f);
+      break;
+    case "mesh":
+      if (!["on", "off"].includes(a) || !get(index).src)
+        throw Error("Choose a raster layer and on or off");
+      get(index).mesh = a === "on";
+      break;
+    case "append":
+      appendScene(p, readProject(index), +(a ?? 0));
+      break;
+    case "audio":
+      p.audio = await soundtrack(index);
+      console.log(p.audio.beats.length + " onsets");
+      break;
+    case "mute":
+      delete p.audio;
+      break;
+    case "sync":
+      syncBeats(p, get(index));
+      break;
+    case "restore": {
+      const l = get(index);
+      if (!l.original) throw Error("No saved pixels");
+      Object.assign(l, l.original);
+      for (const k of ["original", "curve", "draftCurve", "mask", "maskSource", "selection", "editMask", "maskPartner"]) delete l[k];
+      break;
+    }
+    case "selection": {
+      const n = get(index);
+      n.selection = externalMask(n.src, fs.readFileSync(a));
+      delete n.editMask; delete n.draftCurve;
+      break;
+    }
+    case "source":
+    case "layer":
+    case "inspect":
+    case "trace":
+    case "propose": {
+      const l=get(index);
+      if(!l.src)throw Error("Select a raster layer");
+      if(cmd==="inspect")return console.log(JSON.stringify(inspect(l,a==="spans")));
+      if(cmd==="source"||cmd==="layer"){
+        const url=cmd==="source"?l.original?.src||l.maskSource||l.src:l.src;
+        return fs.writeFileSync(a,Buffer.from(url.split(",")[1],"base64"),{flag:"wx"});
+      }
+      if(l.locked||l.shapeLock)throw Error("Unlock layer first");
+      let pts=cmd==="trace"?traceRegion(l,+a,+b,+(c??24)):checkPath(JSON.parse(a));
+      if(cmd==="propose"&&b!=null)pts=align(l,pts,+b,+(c??50));
+      propose(l,pts);
+      console.log(JSON.stringify({points:pts}));
+      break;
+    }
+    case "mask": {
+      const n = get(index);
+      const src = n.selection || n.mask;
+      if (!src) throw Error("No mask");
+      return fs.writeFileSync(a, Buffer.from(src.split(",")[1], "base64"), { flag: "wx" });
+    }
+    case "suggest": {
+      const n = get(index);
+      n.proposal = a == null ? (n.src?inspect(n,false).suggestedPivot:suggestion(n)) : [+a, +b];
+      console.log(JSON.stringify(n.proposal));
+      break;
+    }
+    case "list":
+      return console.table(
+        p.layers.map(({ name, parent, bind, px, py, box, mask, selection, proposal }) => ({
+          box: JSON.stringify(box), masked: !!mask, selection: !!selection, proposal: JSON.stringify(proposal),
+          name,
+          parent: p.layers.findIndex((n) => n.id === parent),
+          bind:JSON.stringify(bind),
+          px,
+          py,
+        })),
+      );
+    case "portable":
+      fs.mkdirSync(index);return writeProject(p,index,true);
+    case "save":
+      return save(p, index);
+    case "rig":
+      rig(p,+(index??0));
+      break;
+    case "bone":
+      p.layers.unshift({
+        ...layer(index, +a, +b),
+        parent: c ? get(c).id : sceneAt(p,0)?.id??null,
+      });
+      break;
+    case "bind":
+      reparent(p,get(index),a==="-1"?null:get(a).id,+(b??0));
+      break;
+    case "pivot":
+      if(+c>p.duration)throw Error("Pivot time is outside the project");
+      movePivot(get(index),+a,+b,+(c??0));
+      break;
+    case "accept":
+    case "split":
+    case "clone": {
+      const l = get(index),
+        clone = cmd === "clone" ? [+a, +b] : null;
+      const curve=cmd==="accept"?l.draftCurve:null;
+      if(cmd==="accept"&&(!curve?.codex||!a))throw Error("Choose a proposed mask and a name");
+      const [base, part] = await raster("split", {
+        src: l.src,
+        points: curve?flatten(curve.points):JSON.parse(clone ? c : b),
+        clone,
+      });
+      l.original ??= { src: l.src, box: l.box };
+      Object.assign(l, base);
+      delete l.curve; delete l.draftCurve; delete l.maskPartner; delete l.selection; delete l.editMask;
+      if (!clone)
+        p.layers.splice(+index, 0, {
+          ...copyState(l),
+          ...part,
+          curve:curve?{points:curve.points,subtract:false}:undefined,
+          original: l.original,
+          id: crypto.randomUUID(),
+          name: a,
+          maskPartner: l.id,
+        });
+      if (!clone) l.maskPartner = p.layers[+index].id;
+      break;
+    }
+    case "key":
+      key(get(index), +a, b, +c, d);
+      break;
+    case "ease": {
+      const k = get(index).tracks[b]?.find((k) => k.time === +a);
+      if (!k) throw Error("Missing key");
+      k.easing = c;
+      break;
+    }
+    case "preset":
+      preset(p, get(index), +a, b, +c || 120);
+      break;
+    case "settings":
+      Object.assign(p, { duration: +index, fps: +a, height: +b });
+      break;
+    case "preview":
+      return render(p, path.resolve(index), +(a || 0));
+    case "draft":
+      return render(p, path.resolve(index), null, null, true);
+    case "render":
+      return render(p, path.resolve(index), null, a ? path.resolve(a) : null);
+    case "check": {
+      const warnings = [];
+      const start=framePose(p,0),remaining=new Set(p.layers.filter(l=>l.src&&l.box));
+      for (const l of p.layers) { const message = warning(p, l, 0,start); if (message) warnings.push({ name: l.name, message }) }
+      for(let i=0;remaining.size&&i<(p.duration*p.fps)/1000;i++){
+        const at=i?framePose(p,i*1000/p.fps):start;
+        for(const l of remaining){
+          const { x, y, width: w, height: h } = l.box;
+          const { m, alpha } = at(l);
+          if (
+            alpha &&
+            [
+              [x, y],
+              [x + w, y],
+              [x, y + h],
+              [x + w, y + h],
+            ].some((pt) => {
+              const [u, v] = point(m, ...pt);
+              return u < -0.01 || u > p.w + 0.01 || v < -0.01 || v > p.h + 0.01;
+            })
+          ) {
+            warnings.push({ name: l.name, firstClippedBoxFrame: i });
+            remaining.delete(l);
+          }
+        }
+      }
+      return console.log(JSON.stringify({ warnings }));
+    }
+    default:
+      throw Error("Unknown command. Run ./manga help");
+  }
+  if (before) checkLocks(before, p);
+  writeProject(p,file,isPortable(file));
+}
+run().catch((e) => {
+  console.error(e.message);
+  process.exitCode = 1;
+});

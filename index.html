@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; worker-src 'self' blob:; img-src 'self' data: blob:; media-src data: blob:; style-src 'self' 'unsafe-inline'"
+    />
+    <title>AnimationApp</title>
+    <link rel="icon" type="image/png" href="motion-manga.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <section id="home"></section>
+    <header id="menus"></header>
+    <nav id="modes"></nav>
+    <main>
+      <aside id="left"></aside>
+      <div class="bar" id="west"></div>
+      <section id="stage">
+        <div id="workspace"><div id="primary">
+        <canvas id="view"></canvas>
+        <div id="hud"></div>
+        </div><div id="dockGrip" title="Resize preview" hidden></div><div id="dock" hidden><div id="previewTitle"></div><canvas id="preview"></canvas><div id="result" hidden>Composite</div><canvas id="composite" hidden></canvas></div></div>
+      </section>
+      <div class="bar" id="east"></div>
+      <aside id="right"></aside>
+    </main>
+    <div class="bar" id="south"></div>
+    <footer>
+      <header id="transport"></header>
+      <div id="tracks"></div>
+    </footer>
+    <img id="peek" hidden alt="Layer"><dialog id="dialog"></dialog>
+    <div id="popup" hidden></div>
+    <input
+      hidden
+      type="file"
+      multiple
+      id="files"
+      accept="image/png,image/jpeg,image/webp"
+    />
+    <script type="module" src="ui.js"></script>
+  </body>
+</html>
