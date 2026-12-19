@@ -35,4 +35,4 @@ Maintainer: AnimationApp <240026180+Tabbythecoder@users.noreply.github.com>
 Depends: libc6, libgtk-3-0 | libgtk-3-0t64, libnss3, libatk-bridge2.0-0 | libatk-bridge2.0-0t64, libasound2 | libasound2t64, libgbm1, libxss1, libx11-xcb1, libxkbcommon0, libdrm2, libnotify4, libxtst6, xdg-utils
 Description: Offline motion manga editor with integrated video export
 CONTROL
-dpkg-deb -Zxz -z3 --threads-max=3 --root-owner-group --build "$root" "$out/AnimationApp-amd64.deb"
+DPKG_DEB_THREADS_MAX=3 dpkg-deb -Zxz -z3 --root-owner-group --build "$root" "$out/AnimationApp-amd64.deb"

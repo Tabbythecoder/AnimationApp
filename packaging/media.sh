@@ -49,6 +49,11 @@ cmake -S x265/source -B x265-build "${cm[@]}" -DCMAKE_POLICY_VERSION_MINIMUM=3.5
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DENABLE_SHARED=OFF \
   -DENABLE_CLI=OFF -DENABLE_LIBNUMA=OFF -DENABLE_LIBVMAF=OFF -DENABLE_PIC=ON
 cmake --build x265-build --parallel "$jobs" --target install
+if [[ "$target" == win32 ]]; then
+  # CMake records the shared GCC runtime in x265's private linker flags.
+  # Let the MinGW driver choose the static runtime via -static-libgcc.
+  sed -i -E '/^Libs.private:/s/-lgcc_s\b//g' "$prefix/lib/pkgconfig/x265.pc"
+fi
 cp x264/COPYING "$out/licenses/x264.txt"
 cp x265/COPYING "$out/licenses/x265.txt"
 cp lame/COPYING "$out/licenses/lame.txt"
@@ -74,5 +79,10 @@ if [[ "$target" == linux ]]; then
   ldd "$out/ffmpeg"
   "$out/ffmpeg" -hide_banner -encoders | grep -E 'libx26|mp3lame'
 else
-  ${cross}objdump -p "$out/ffmpeg.exe" |grep 'DLL Name'
+  imports=$(${cross}objdump -p "$out/ffmpeg.exe" | grep 'DLL Name')
+  echo "$imports"
+  if grep -Eiq 'lib(gcc|stdc[+][+]|winpthread).*\.dll' <<<"$imports"; then
+    echo "FFmpeg still depends on the MinGW runtime" >&2
+    exit 1
+  fi
 fi
