@@ -1,5 +1,5 @@
 // External QA driver. Nothing in the shipping app enables test access or bypasses the sandbox.
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,7 +8,7 @@ import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 const exe=path.resolve(process.argv[2]);
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"AnimationApp QA "));
-const profile=path.join(temp,"profile"), project=path.join(temp,"Sample"), movie=path.join(temp,"sample.mp4");
+const profile=path.join(temp,"motion-manga"), project=path.join(temp,"Sample"), movie=path.join(temp,"sample.mp4");
 const args=["--inspect=127.0.0.1:0","--user-data-dir="+profile];
 if(process.argv[3])args.push("--ozone-platform="+process.argv[3]);
 const env={...process.env,PATH:process.platform==="win32"?path.join(process.env.SystemRoot,"System32"):temp};
@@ -78,7 +78,48 @@ try{
   })()`);
   assert.deepEqual(JSON.parse(fs.readFileSync(scene+".bak")),manifest);
   assert.deepEqual(JSON.parse(fs.readFileSync(scene)),manifest);
-  console.log(result+" → recover backup", {platform:process.argv[3]||process.platform,video:movie,bytes:fs.statSync(movie).size});
+  // Reload after recovery so the editor observes the new on-disk revision.
+  await page(`(async()=>{
+    await document.querySelector('#menus button[data-name="Home"]').onclick({});
+    await document.querySelector(".recent button").onclick({});
+  })()`);
+  // Drive the installed app through its normal local Live transport.
+  const cli=(...args)=>execFileSync(process.execPath,["manga","live","--installed",...args],{
+    env:{...process.env,APPDATA:temp,XDG_CONFIG_HOME:temp},encoding:"utf8",timeout:20000
+  });
+  const live=(...args)=>JSON.parse(cli(...args));
+  const actor=live("character-create",base.id,"Sample");
+  const proposal=path.join(temp,"parts.json");
+  fs.writeFileSync(proposal,JSON.stringify([
+    {role:"Hand Left",points:[[0,0],[40,0],[40,50],[0,50]],pivot:[20,40]},
+    {role:"Forearm Left",points:[[0,50],[40,50],[40,95],[0,95]]}
+  ]));
+  cli("source","@"+base.id,path.join(temp,"source.png"));
+  const draft=live("propose-parts",actor.id,proposal);
+  assert.equal(draft.parts.length,2);
+  assert.equal(await page('document.querySelectorAll(".proposalRow").length'),2);
+  const accepted=live("accept-parts",actor.id);
+  const rig=live("propose-rig",actor.id);
+  assert.equal(rig.rig[0].parent,accepted.layers[1].id);
+  live("apply-rig",actor.id);
+  live("seek","0");
+  live("test-rig",actor.id,accepted.layers[0].id);
+  const applied=live("apply-motion",actor.id);
+  assert.equal(applied.layers[0].tracks.rotation.length,3);
+  fs.unlinkSync(movie);
+  const out=path.join(temp,"character.json");
+  cli("save",out);
+  assert.equal(JSON.parse(fs.readFileSync(out)).characters[0].id,actor.id);
+  await page(`(async()=>{
+    const click=async(id,name)=>document.querySelector('#'+id+' button[data-name="'+name+'"]').onclick({clientX:20,clientY:20});
+    await click("menus","File");await click("popup","Save   Ctrl+S");
+    await click("menus","Export");await click("popup","Render MP4");
+  })()`);
+  const saved=JSON.parse(fs.readFileSync(scene));
+  assert.equal(saved.characters[0].id,actor.id);
+  assert.equal(saved.layers.filter(n=>n.characterId===actor.id).length,2);
+  assert.equal(fs.readFileSync(movie).subarray(4,8).toString(),"ftyp");
+  console.log(result+" → recover backup → Live character → MP4", {platform:process.argv[3]||process.platform,video:movie,bytes:fs.statSync(movie).size});
   await evaluate('setTimeout(()=>process.mainModule.require("electron").app.quit(),30);true');
   ws.close();
   const [code]=await exit;

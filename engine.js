@@ -1,3 +1,4 @@
+import { validateCharacters } from "./character-data.js";
 import { interpolateTrack } from "./upstream/stretchystudio/src/renderer/animationEngine.js";
 import { copyState } from "./raster-data.js";
 import {
@@ -147,6 +148,7 @@ export function validate(p,depth=0) {
       });
     }
   }
+  validateCharacters(p,validImages);
   validateHierarchy(p);
   if (p.scenes) {
     if (

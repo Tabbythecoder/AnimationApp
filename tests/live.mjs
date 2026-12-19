@@ -69,6 +69,14 @@ try {
   assert.equal((await json("status")).layers, 0);
   await call("add", path.join(tmp, "Background.png"));
   assert.equal((await json("list"))[0].name, "Background");
+  const source=(await json("list"))[0];
+  const actor=await json("character-create",source.id,"Alice");
+  assert.equal((await json("character-list"))[0].id,actor.id);
+  assert.equal((await json("character-inspect",actor.id)).sourceId,source.id);
+  await call("source","@"+source.id,path.join(tmp,"actor.png"));
+  assert.ok((await fs.stat(path.join(tmp,"actor.png"))).size>0);
+  await call("undo");
+  await call("mode","Animation");
   await call("key", "0", "0", "x", "2");
   assert.equal((await json("list"))[0].tracks.x[0].value, 2);
   assert.equal((await json("seek", "100")).time, 100);

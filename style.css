@@ -486,3 +486,8 @@ body.reduceMotion *,body.reduceMotion *::before,body.reduceMotion *::after {tran
   #home .homeTop button:last-child {margin:0}
   .homeInfo.expanded {display:block;position:absolute;inset:58px 0 32px auto;width:228px;z-index:2;box-shadow:-6px 0 25px #0003}
 }
+.characterSetup p { margin: 6px 12px; color: #acb2ba; overflow-wrap: anywhere }
+.characterSetup .proposalRow { flex-wrap: nowrap; padding-block: 2px }
+.proposalRow canvas { background: #1a1c1f; border-radius: 2px }
+.proposalRow button:last-child { flex: 1; text-align: left }
+.characterSetup h3:not(:first-child) { margin-top: 8px }

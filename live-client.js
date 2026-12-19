@@ -1,3 +1,4 @@
+import { commands } from "./character-data.js";
 import {validate} from "./engine.js";
 import path from "node:path";
 import os from "node:os";
@@ -69,6 +70,12 @@ sessions | status | list | composition INDEX|parent | select INDEX|camera | mode
 seek MS | play | pause | undo | redo | fit | canvas NEW.png
 open PROJECT.json | ai IMAGE | parts OPTIMIZED [ORIGINAL] | save NEW.json | draft OUT.mp4 | preview OUT.png [MS] | render OUT.mp4 [audio]
 source | layer | inspect | trace | propose | accept
+character-create SOURCE_ID [NAME] | character-list | character-select ID | character-inspect ID
+propose-parts ID FILE.json | review-parts ID | accept-parts ID [PART_ID...] | reject-parts ID [PART_ID...]
+propose-rig ID [FILE.json] | inspect-rig ID | apply-rig ID | test-rig ID [LAYER_ID]
+generate-mesh ID LAYER_ID | inspect-mesh ID | detect-gaps ID | inspect-coverage ID
+add-pin ID LAYER_ID X Y RADIUS | move-pin ID LAYER_ID X Y | remove-pin ID LAYER_ID
+apply-motion ID [FILE.json] | inspect-motion ID
 add IMAGE... | rig | key | ease | split | bone | suggest | mask | selection | pivot | bind | preset | mesh | audio | sync | check
 Project commands use the same arguments as ./manga help, omitting PROJECT.`);
   const active = await sessions(root);
@@ -110,6 +117,15 @@ Project commands use the same arguments as ./manga help, omitting PROJECT.`);
     return fs.writeFile(args[0], Buffer.from(png.split(",")[1], "base64"), {
       flag: "wx",
     });
+  }
+  if(commands.includes(cmd)){
+    const {token}=await send("snapshot",[cmd]);
+    let payload;
+    if(cmd==="propose-parts"||(["propose-rig","apply-motion","test-rig"].includes(cmd)&&args[1]?.endsWith(".json"))){
+      if(!args[1])throw Error("Provide a JSON file");
+      payload=JSON.parse(await fs.readFile(args.splice(1,1)[0],"utf8"));
+    }
+    return show(await send(cmd,[token,...args],payload));
   }
   const operations = [
     "source","layer","inspect","trace","propose","accept",
