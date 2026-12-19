@@ -14,24 +14,52 @@ export function combine(image, mask, op = "destination-in") {
   return c.canvas;
 }
 export function region(data, w, h, x, y, tolerance) {
-  const visited = new Uint8Array(w * h), queue = new Int32Array(w * h);
+  const visited = new Uint8Array(w * h);
   if (x < 0 || y < 0 || x >= w || y >= h) return visited;
   const start = y * w + x;
-  let tail = 0;
-  function visit(i) {
-    if (visited[i]) return;
-    let diff = 0;
-    for (let k = 0; k < 4; k++) diff = Math.max(diff, Math.abs(data[4 * i + k] - data[4 * start + k]));
-    visited[i] = diff <= tolerance ? 255 : 1;
-    if (visited[i] === 255) queue[tail++] = i;
+  const r = data[4 * start], g = data[4 * start + 1];
+  const b = data[4 * start + 2], a = data[4 * start + 3];
+
+  // Mark on discovery so overlapping spans never enqueue a pixel twice.
+  function select(i) {
+    if (visited[i]) return false;
+    const j = 4 * i;
+    const match = Math.abs(data[j] - r) <= tolerance && Math.abs(data[j + 1] - g) <= tolerance &&
+      Math.abs(data[j + 2] - b) <= tolerance && Math.abs(data[j + 3] - a) <= tolerance;
+    visited[i] = match ? 255 : 1;
+    return match;
   }
-  visit(start);
-  for (let head = 0; head < tail; head++) {
-    const i = queue[head];
-    if (i % w) visit(i - 1);
-    if (i % w < w - 1) visit(i + 1);
-    if (i >= w) visit(i - w);
-    if (i < w * (h - 1)) visit(i + w);
+  // Reuse a circular queue of inclusive horizontal ranges. Only pending
+  // runs occupy slots, including when the fill spreads along narrow lines.
+  let runs = new Uint32Array(64), head = 0, count = 0;
+  function extend(i) {
+    const row = i - i % w;
+    let left = i, right = i;
+    while (left > row && select(left - 1)) left--;
+    while (right + 1 < row + w && select(right + 1)) right++;
+    if (count === runs.length) {
+      const larger = new Uint32Array(count * 2);
+      larger.set(runs.subarray(head));
+      larger.set(runs.subarray(0, head), count - head);
+      runs = larger;
+      head = 0;
+    }
+    const tail = (head + count) & (runs.length - 1);
+    runs[tail] = left;
+    runs[tail + 1] = right;
+    count += 2;
+    return right;
+  }
+  function scan(left, right) {
+    for (let i = left; i <= right; i++) if (!visited[i] && select(i)) i = extend(i);
+  }
+  if (select(start)) extend(start);
+  while (count) {
+    const left = runs[head], right = runs[head + 1];
+    head = (head + 2) & (runs.length - 1);
+    count -= 2;
+    if (left >= w) scan(left - w, right - w);
+    if (right + w < visited.length) scan(left + w, right + w);
   }
   return visited;
 }
