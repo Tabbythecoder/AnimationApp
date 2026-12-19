@@ -1,0 +1,12 @@
+pkgname=animationapp
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Offline motion manga editor"
+arch=('x86_64')
+license=('LicenseRef-Proprietary' 'MIT')
+depends=('nodejs>=22.16' 'electron' 'ffmpeg')
+source=('layout.tar.gz')
+sha256sums=('@HASH@')
+package() {
+  cp -R "$srcdir/usr" "$pkgdir/"
+}

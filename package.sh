@@ -4,24 +4,10 @@ cd "$(dirname "$0")"
 mkdir -p dist
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir "$tmp/app"
-cp *.js *.cjs *.css *.html motion-manga.png *.desktop package.json README.md BAN-GIAO.md manga start infer.sh "$tmp/app/"
-mkdir -p "$tmp/app/upstream/stretchystudio/src/"{renderer,io}
-cp upstream/stretchystudio/{LICENSE,package.json} "$tmp/app/upstream/stretchystudio/"
-cp upstream/stretchystudio/src/renderer/{transforms,animationEngine}.js "$tmp/app/upstream/stretchystudio/src/renderer/"
-cp upstream/stretchystudio/src/io/armatureOrganizer.js "$tmp/app/upstream/stretchystudio/src/io/"
-mkdir "$tmp/source"
-cp -r "$tmp/app/." "$tmp/source/"
-cp -r tests *.sh *.c *.mjs "$tmp/source/"
-for name in stretchystudio see-through; do
-  dest="$tmp/source/upstream/$name"
-  mkdir -p "$dest"
-  if [[ -d upstream/$name/.git ]];then
-    git -C "upstream/$name" archive HEAD | tar xf - -C "$dest"
-  else
-    cp -r "upstream/$name/." "$dest/"
-  fi
-done
+node packaging/stage.mjs "$tmp/app"
+cp -R "$tmp/app" "$tmp/source"
+cp README.md CONTRIBUTING.md CHANGELOG.md AGENTS.md .gitmodules .gitignore .gitattributes build-web.sh bundle.mjs package.sh install.sh runtime.c test.mjs setup-ai.sh see-through.sh parts.py raster.py "$tmp/source/"
+cp -R tests packaging docs .github "$tmp/source/"
 tar czf dist/MotionManga-source.tar.gz -C "$tmp/source" .
 cp start "$tmp/app/AppRun"
 gcc -Os -s runtime.c -o "$tmp/run"

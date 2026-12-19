@@ -16,13 +16,15 @@ git submodule update --init upstream/stretchystudio
 
 ### Linux
 
+Gói dựng sẵn trong Actions gồm AppImage (cần bsdtar), DEB và Arch. Từ mã nguồn, chạy lệnh sau.
+
 ```sh
 ./start
 ```
 
 ### Windows
 
-Mở PowerShell trong thư mục dự án. Chạy Electron từ mã nguồn.
+Chạy bộ cài EXE từ Actions hoặc dùng PowerShell trong thư mục dự án.
 
 ```powershell
 electron .
