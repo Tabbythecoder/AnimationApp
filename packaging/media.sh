@@ -39,14 +39,8 @@ while read -r hash file; do
   tar xf "$sources/$file" -C "$dir" --strip-components=1
 done < packaging/media.sha256
 cd "$work"
-if [[ $target == win32 ]]; then
-  (cd zlib && make -f win32/Makefile.gcc PREFIX="$cross" -j"$jobs" libz.a)
-  mkdir -p "$prefix/include" "$prefix/lib"
-  cp zlib/zlib.h zlib/zconf.h "$prefix/include/"
-  cp zlib/libz.a "$prefix/lib/"
-else
-  (cd zlib && ./configure --static --prefix="$prefix" && make -j"$jobs" install-libs)
-fi
+# The pinned Debian source omits win32/Makefile.gcc. Configure supports MinGW via CHOST.
+(cd zlib && CHOST="${cross%-}" ./configure --static --prefix="$prefix" && make -j"$jobs" install-libs)
 (cd lame && ./configure "${host[@]}" --prefix="$prefix" --disable-shared --disable-frontend --disable-decoder --disable-gtktest --disable-nasm && make -j"$jobs" && make install)
 (cd x264 && ./configure "${host[@]}" --prefix="$prefix" --enable-static --bit-depth=8 --cross-prefix="$cross" --disable-cli --disable-opencl --disable-avs --disable-lavf --disable-swscale && make -j"$jobs" && make install)
 # Build-system compatibility change for CMake 4. No codec source changes.
