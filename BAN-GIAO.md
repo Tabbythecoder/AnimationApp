@@ -74,3 +74,19 @@ node tests/perf/cpu.mjs . "$D/bench.json" "$D/cpu-after" 3
 node tests/perf/rig.mjs .
 node tests/perf/headless.mjs . "$D/bench.json" "$D/rig-ui" rig-ui
 ```
+
+## Đợt 1 · Character Workspace · Issue #7
+
+Ngày 19/12/2026, từ main 3309c95, nhánh feat/7-character-workspace. Vẫn là project v1, phiên bản 0.7.0-preview.1. Xem [bảng khảo sát, tệp và hướng dẫn](docs/character.md). Không thay đổi upstream. Công cụ không cần tải model hay gửi ảnh.
+
+- Đã chạy nhập ảnh → Character → phân tích vùng mực, chọn thủ công hoặc nhận nhiều mask từ Live → duyệt → tạo layer → đề xuất và áp rig → thử và ghi key → lưu → mở lại → MP4. Dùng lớp làm khớp. Thử hai nhân vật, khóa ID, khớp gập, từ chối parent vòng và từ chối thao tác Live đã cũ.
+- Chạy `./build-web.sh && npm test` (29 test lõi cùng UI, CLI Live, video) và `bash tests/perf/editor.sh work/quality-preview /tmp/animation-editor`. Zen qua 10 bài, gồm Character, Worker và fallback. So RGBA ở kích thước nguồn khớp từng byte trên mẫu PNG tổng hợp. Tại các khung 0, 12, 24 của MP4 draft 640 × 360, sai số xám trung bình so với preview sạch lần lượt 0,069, 0,071 và 0,068 trên thang 255. Chỉ đo ba khung. Có thử Ctrl+Z/Y, con trỏ tổng hợp và bố cục 1280 × 720, 1366 × 768, 1920 × 1080, 2560 × 1440.
+- Để thử riêng, tạo thư mục tạm rồi chạy `python tests/sample.py /tmp/sample.png`, `node bundle.mjs`, `node tests/perf/headless.mjs . /tmp/sample.png /tmp/actor character` và `bash tests/perf/character-video.sh /tmp/actor` sau build-web. Cần Pillow, Zen hoặc TEST_BROWSER. Bộ editor đầy đủ cần fixture bên ngoài. Không đưa tranh riêng vào repo.
+- Đo sơ bộ tests/perf/cpu.mjs trên cùng cảnh tổng hợp 320 × 180, ba khớp, 500 ms, ba lượt. Trung vị render tăng từ 283 ms lên 295 ms, cần đo thêm trên cảnh lớn. Không suy ra FPS hay mức tăng tốc GPU.
+- Đã chạy tests/all.sh, smoke, bridge, composite, package, sau các chỉnh sửa cuối chạy lại npm test, editor và đóng gói với FFmpeg vừa dựng. Trong dist/production có AppImage, DEB, Arch, mã nguồn media và linux.sha256. tests/installed.mjs chạy X11 và Wayland trên linux-unpacked với hồ sơ tạm, PATH không có công cụ ngoài. CLI riêng kết nối bản cài, đề xuất hai vùng, áp rig, lưu và xuất MP4. Đã thử khôi phục manifest bị cắt, chưa ngắt nguồn thật khi ghi.
+
+### Chưa hoàn tất và cần kiểm thử tiếp
+
+1. Bổ sung trạng thái từng bước, kiểm tra tiếng Việt, thao tác thật và lịch sử khi đổi composition hoặc xóa nguồn giữa lúc duyệt. Kiểm tra tách nhiều nhân vật cùng nguồn, mask mềm, nét mảnh, screentone, ảnh bán trong suốt, độ kín viền khi xoay trên tranh được phép. Kiểm tra RAM khi có nhiều mask 4K. Mức chi tiết đang giới hạn số vùng, chưa nhận diện được giải phẫu.
+2. Chưa có model phân đoạn hoặc inpainting cục bộ. Tiếp tục Đợt 2 với dữ liệu vá không phá hủy, overlay vùng hở, template rig, ràng buộc và chẩn đoán Work Area. Hiện chỉ có Paint/Clone, liên kết theo vai trò và kiểm tra ở playhead.
+3. Giữ nguyên các giới hạn cũ về một pin, mesh dải, mask Hold, âm thanh nested và web export. Các Đợt 3–6 chưa nghiệm thu. Kiểm tra Windows thật sau CI và so video nhiều khung hơn trước phát hành. Không công bố bản phát hành trong đợt này.

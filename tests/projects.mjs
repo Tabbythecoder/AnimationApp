@@ -1,3 +1,5 @@
+import {checkOutline} from "../character-data.js";
+import {createCharacter,proposeRig,applyJoints,trial,animatePart} from "../character.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -119,4 +121,49 @@ test("Recovery keeps the good backup through the first save, even with a missing
   assert.equal(missing.item.portable,true);
   await desk("save",{...missing.item,project:missing.project});
   assert.ok(fs.readFileSync(file,"utf8").includes("$media"));
+});
+
+
+test("Character IDs, proposed masks and rig survive portable saves without changing older scenes",t=>{
+  const dir=temp(t),p=fixture(),base=p.layers[0];
+  writeProject(p,dir,true);
+  assert.equal(readProject(dir).characters,undefined);
+  const c=createCharacter(p,base.id,"A");
+  c.src=base.src;
+  c.parts.push({id:"part",name:"Hair",role:"Front Hair",mask:data(120),enabled:true,
+    points:[[0,0],[6,0],[6,6]],pivot:[2,3],box:base.box});
+  writeProject(p,dir,true);
+  assert.deepEqual(readProject(dir).characters,p.characters);
+  assert.throws(()=>checkOutline([[1,2],[1,5],[6,NaN]]));
+  assert.throws(()=>validate({...p,characters:[c,c]}));
+  assert.throws(()=>validate({...p,characters:[{...c,parts:[{...c.parts[0],mask:"invalid"}]}]}));
+  assert.deepEqual(readProject(dir).characters,p.characters);
+});
+
+test("Bent arm keeps approved elbow, rejects cycles, cross-character parents and overlapping keys",()=>{
+  const p=fixture(),base=p.layers[0];
+  const c=createCharacter(p,base.id,"A"),other=createCharacter(p,base.id,"B");
+  const make=(role,x,y,owner=c)=>({...base,...layer(role,x,y),role,characterId:owner.id});
+  const hand=make("Hand Left",6,6),lower=make("Forearm Left",2,6);
+  const upper=make("Upper Arm Left",2,1),b=make("Head",5,5,other);
+  p.layers.unshift(hand,lower,upper,b);
+  const initial=JSON.stringify(b);
+  assert.throws(()=>proposeRig(p,c,[{id:lower.id,parent:b.id}]),/parent/);
+  assert.throws(()=>proposeRig(p,c,[{id:upper.id,parent:hand.id}]),/cycle/);
+  const before=pose(p,hand,0).m;
+  c.rig=proposeRig(p,c,[{id:lower.id,pivot:[2,5]}]);
+  const preview=trial(p,c,{id:lower.id,angle:20},0);
+  assert.equal(preview.copy.layers[1].tracks.rotation.length,3);
+  assert.equal(lower.tracks.rotation,undefined);
+  applyJoints(p,c,0);
+  assert.equal(hand.parent,lower.id);
+  assert.equal(lower.parent,upper.id);
+  assert.deepEqual([lower.px,lower.py],[2,5]);
+  assert.deepEqual(pose(p,hand,0).m,before);
+  animatePart(p,c,{id:lower.id,angle:20},0);
+  assert.deepEqual(lower.tracks,preview.copy.layers[1].tracks);
+  assert.throws(()=>animatePart(p,c,{id:lower.id},200),/overlap/);
+  assert.throws(()=>animatePart(p,c,{id:b.id},0));
+  assert.equal(JSON.stringify(b),initial);
+  validate(p);
 });

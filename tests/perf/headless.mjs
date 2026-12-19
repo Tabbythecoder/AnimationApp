@@ -20,7 +20,11 @@ const payload=input.endsWith(".json")?data.toString():JSON.stringify(data.toStri
 const contents=code.slice(0,marker)+(test.includes("home")||test.includes("learn")?"\nglobalThis.testHome=true;":"")+"\n;(()=>{const input="+payload+";\n"+helper+"\nasync function runTest(){\n"+job+"\n}\n})();\n"+code.slice(marker);
 fs.writeFileSync(work+"/web-bundle.js",contents);
 fs.writeFileSync(work+"/style.css",read("style.css")+(!useScreenshot?"\n body {width:1280px;height:800px}":""));
-const preload=useScreenshot&&input.endsWith(".json")?Array.from(new Set((JSON.parse(data).layers||[]).flatMap(n=>[n.src,n.mask,n.maskSource,n.original?.src]))).filter(s=>typeof s==="string"&&/^data:image\/png;base64,[a-zA-Z0-9+\/=]+$/.test(s)).map(s=>'<img hidden data-art src="'+s+'">').join(""):"";
+const scene=useScreenshot&&input.endsWith(".json")?JSON.parse(data):null;
+const preload=scene?Array.from(new Set([
+  ...(scene.layers||[]).flatMap(n=>[n.src,n.mask,n.maskSource,n.original?.src]),
+  ...(scene.characters||[]).flatMap(c=>c.parts.map(a=>a.mask))
+])).filter(s=>typeof s==="string"&&/^data:image\/png;base64,[a-zA-Z0-9+\/=]+$/.test(s)).map(s=>'<img hidden data-art src="'+s+'">').join(""):"";
 fs.writeFileSync(work+"/browser.html",read("browser.html").replace("</body>",preload+"</body>"));
 for(const name of ["worker-bundle.js","mask-worker.js","contours.js","masks.js","motion-manga.png"]){
   if(fs.existsSync(path.join(root,name)))fs.copyFileSync(path.join(root,name),work+"/"+name);

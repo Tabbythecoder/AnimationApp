@@ -1,3 +1,4 @@
+import { characterPanel } from "./character-panel.js";
 import { displacement, warp } from "./deformation.js";
 import { precompose, splitTime, stretch, copyKeys, pasteKeys, maskFrame, captureMask } from "./animation.js";
 import { createHome, tr } from "./home.js";
@@ -126,6 +127,21 @@ function field(n, title, v, fn, opts) {
   };
   return input;
 }
+const editVersion=()=>JSON.stringify([session,compPath,revision]);
+function focusCharacter(target,next="Character"){
+  play=false;mode=next;pinned=true;tool="Move";isolation="All";triple=false;
+  if(next==="Masking"){maskTool="Polygon";settings.subtract=false}
+  select(p.layers.find(n=>n.id===target));
+}
+const characters=characterPanel({
+  element,row,button,field,change,refresh,tr,selection,imageFor,focus:focusCharacter,
+  state:()=>({p,t,l:current(),version:editVersion(),drawing:!!points.length}),
+  ready:v=>v===editVersion()&&!maskBusy&&!finishStroke&&!points.length&&!view.onpointermove&&!window.onpointermove,
+  clear:()=>{points=[]},
+  paint:l=>{focusCharacter(l.id,"Masking");maskTool="Paint";refresh()},
+  play:start=>{t=start;play=false;playback()},
+  stop:start=>{t=start;play=false}
+});
 function snapshot() {
   return { p: copyState(documentProject()), compPath:[...compPath], revision, id, t, selected:[...multi], points: copyState(points), pathTool:maskTool,subtract:settings.subtract };
 }
@@ -180,6 +196,7 @@ function history(a, b) {
   }
 }
 function select(n) {
+  if(mode==="Character")characters.selectMember(n);
   multi.clear();
   id = n?.id;
   points = [];
@@ -622,6 +639,7 @@ function maskPanel(right, l) {
     button(actions,"Accept",()=>split(),true);
     button(actions,"Reject",()=>change(()=>{delete l.selection;delete l.draftCurve}));
   }
+  characters.maskActions(right);
   const commit=row(right);commit.className+=" maskCommit";
   if(!l.editMask)button(commit,"Split mask",()=>split(),true);
   button(commit,"Apply mask",()=>split(true),!!l.editMask);
@@ -744,6 +762,11 @@ function previewLayer(l, im, mask, atTime,rendered=false) {
   if (!im && !renderer) return;
   renderer ??= previewRenderer(preview,()=>{previousPreview=null;queueDraw()},prefs.gpu);
   if (!im) return renderer(null);
+  if(rendered==="original"){
+    const k=Math.min(preview.width/im.width,preview.height/im.height)*previewZoom;
+    const w=im.width*k,h=im.height*k;
+    return renderer(im,(preview.width-w)/2+previewPan[0],(preview.height-h)/2+previewPan[1],w,h,null,false,!prefs.texture,false);
+  }
   if(rendered)return renderer(im,0,0,im.width,im.height,null,false,true,false);
   let pic = im;
   if(display==="Removed"){
@@ -857,6 +880,7 @@ function releaseResources(){
   if(audioSrc){audio.pause();audio.removeAttribute("src");audio.load?.();audioSrc=null}
 }
 function teardown(){
+  characters.reset();
   $("left").onscroll=null;session++;clearTimeout(revisionTimer);autosavePending=false;
   play=false;loopId++;pendingEdit=null;
   multi.clear();picked.clear();undo.length=redo.length=0;
@@ -1776,12 +1800,14 @@ function refresh() {
     l = current();
   for (const n of [left, right, $("modes"), $("transport")])
     n.replaceChildren();
-  for (const m of ["Masking", "Rigging", "Animation", "Compositing"])
+  for (const m of ["Masking", "Character", "Rigging", "Animation", "Compositing"])
     button(
       $("modes"),
       m,
       () => {
+        if(m==="Character"&&points.length)finishPath();
         mode = m;
+        if(m==="Character"){pinned=true;triple=false;isolation="All"}
         if (mode === "Compositing") multi.clear();
         points = [];
         if (m === "Compositing") id = p.camera.id;
@@ -1889,6 +1915,11 @@ function refresh() {
     renderRows();left.onscroll=renderRows;
   }else for(const n of p.layers)layerRow(n,left);
   thumbnails.prune(p.layers);
+  if(mode==="Character")characters.panel(right);
+  else inspector(right,l);
+  transport();
+}
+function inspector(right,l){
   element(right, "h3", "Inspector");
   if (mode === "Compositing") {
     element(right, "h3", "Soundtrack");
@@ -2018,6 +2049,8 @@ function refresh() {
     ["fps", [24,25,30,48,50,60]],
   ])
     field(right, k, p[k], (v) => change(() => (p[k] = v)), choices);
+}
+function transport(){
   const tr = $("transport");
   button(tr,"Keys & range",e=>popup(e,timelineTools()));
   button(
@@ -2107,7 +2140,8 @@ function draw() {
   }else{
     const solo=!showAll && isolation==="Solo";
     const ghost=!showAll && isolation==="Ghost";
-    list=drawList(p,t,atTime,solo||ghost||painting)
+    const previewDoc=mode==="Character"?characters.scene(p):p;
+    list=drawList(previewDoc,t,previewDoc===p?atTime:framePose(previewDoc,t),solo||ghost||painting)
       .filter(op=>!solo||(op.owner||op.layer)===l);
     for(const op of list){
       live.add(op.src);
@@ -2117,13 +2151,20 @@ function draw() {
       if(op.matte){live.add(op.matte.src);op.matte.image=imageFor(op.matte.src)}
     }
   }
+  const reference=mode==="Character"&&characters.reference(p);
+  if(reference)live.add(reference);
+  if(mode==="Character")for(const a of p.characters||[])for(const part of a.parts)live.add(part.mask);
   for(const [src,img] of cache)if(!live.has(src)){
     img.onload=null;
     cache.delete(src);
   }
   stageRenderer.composite(c,p,matrix,list,!sourceOnly,fadeAt(p,t));
   const isolated=list.findLast(op=>op.layer===l);
-  if(pinned&&l&&(l.comp||display==="Animation"&&mode!=="Masking"&&(l.matte||l.blur))){
+  if(pinned&&reference){
+    const original=imageFor(reference);
+    previewLayer(l,original,null,atTime,"original");
+    textIfChanged($("previewTitle"),tr("Original"));
+  }else if(pinned&&l&&(l.comp||display==="Animation"&&mode!=="Masking"&&(l.matte||l.blur))){
     const w=preview.clientWidth,h=preview.clientHeight;
     if(!effectPreview||effectPreview.canvas.width!==w||effectPreview.canvas.height!==h)effectPreview=surface({width:w,height:h});
     const k=Math.min(w/p.w,h/p.h)*previewZoom;
@@ -2147,6 +2188,7 @@ function draw() {
       c.restore();
     }
   }
+  if(mode==="Character")characters.overlay(c,p,matrix,atTime,stageRenderer,imageFor,live);
   if(mask&&overlayAlpha>0)
     stageRenderer.overlay(c,matrix,atTime(l).m,mask,overlayColor,overlayAlpha);
   if(mode==="Masking"&&l?.draftCurve?.codex&&!points.length){
@@ -2532,6 +2574,7 @@ view.onpointerdown = (e) => {
     if (l.src) beginMask(l, e);
     return;
   }
+  if(mode==="Character")return;
   const currentPose=framePose(p,t);
   if (mode === "Rigging") {
     if(rigTool==="Pin")return pinDrag(l,at);
@@ -2716,8 +2759,8 @@ async function control(cmd, args = [], payload) {
   if (cmd === "snapshot") {
     if(points.length&&args[0]==="save")throw Error("Finish the open path before saving");
     const token = crypto.randomUUID();
-    pendingEdit = { token, before: JSON.stringify(p) };
-    return { token, project: p, time: t };
+    pendingEdit = { token, version:editVersion(), before: JSON.stringify(p) };
+    return { token, project: characters.handles(args[0])?undefined:p, time: t };
   }
   if (
     maskBusy||finishStroke || view.onpointermove ||
@@ -2725,6 +2768,12 @@ async function control(cmd, args = [], payload) {
     ["INPUT", "SELECT"].includes(document.activeElement?.tagName)
   )
     throw Error("Editor busy. Finish editing first.");
+  if(characters.handles(cmd)){
+    if(points.length||!pendingEdit||args[0]!==pendingEdit.token||pendingEdit.version!==editVersion()||
+        JSON.stringify(p)!==pendingEdit.before)throw Error("Scene changed. Read status and retry.");
+    pendingEdit=null;
+    return characters.run(cmd,args.slice(1),payload);
+  }
   const [arg] = args;
   switch (cmd) {
     case "commit":
@@ -2732,7 +2781,7 @@ async function control(cmd, args = [], payload) {
       if (
         cmd === "commit" &&
         (!pendingEdit ||
-          arg !== pendingEdit.token ||
+          arg !== pendingEdit.token || pendingEdit.version!==editVersion() ||
           points.length || JSON.stringify(p) !== pendingEdit.before)
       )
         throw Error("Scene changed. Read status and retry.");
@@ -2749,7 +2798,8 @@ async function control(cmd, args = [], payload) {
         if (fresh || !current())
           id = p.layers.find((l) => l.src)?.id ?? p.layers[0]?.id;
         t = fresh ? 0 : Math.min(t, p.duration);
-        const proposed=fresh?p.layers.find(n=>n.draftCurve?.codex):["trace","propose","suggest"].includes(args[2])?p.layers[+args[3]]:null;
+        const target=String(args[3]).startsWith("@")?p.layers.find(n=>n.id===args[3].slice(1)):p.layers[+args[3]];
+        const proposed=fresh?p.layers.find(n=>n.draftCurve?.codex):["trace","propose","suggest"].includes(args[2])?target:null;
         if(proposed){
           chooseNodes([proposed]);mode=args[2]==="suggest"?"Rigging":"Masking";
           pinned=true;display="Image";tool="Move";isolation="All";
@@ -2773,13 +2823,13 @@ async function control(cmd, args = [], payload) {
       fit();
       break;
     case "select": {
-      const l = arg === "camera" ? p.camera : p.layers[+arg];
+      const l = arg === "camera" ? p.camera : String(arg).startsWith("@") ? p.layers.find(n=>n.id===arg.slice(1)) : p.layers[+arg];
       if (!l) throw Error("Unknown layer");
       select(l);
       break;
     }
     case "mode":
-      if (!["Masking", "Rigging", "Animation", "Compositing"].includes(arg))
+      if (!["Masking", "Character", "Rigging", "Animation", "Compositing"].includes(arg))
         throw Error("Invalid mode");
       mode = arg;
       points = [];

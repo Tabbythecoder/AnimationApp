@@ -42,7 +42,7 @@ split INDEX NAME '[[x,y],[x,y],[x,y]]' | clone INDEX DX DY POLYGON_JSON
 key INDEX MS PROPERTY VALUE [EASING] | ease INDEX MS PROPERTY EASING
 preset INDEX MS Hair|Blink|Breath|Beat|Head|Hand|Cloth|Sweat|Tear|Pan|Zoom|Parallax|Anticipation|Follow-through [BPM] | settings DURATION_MS FPS HEIGHT
 draft video.mp4 | preview frame.png [MS] | render video.mp4 [audio] | save copy.json | portable NEW_FOLDER
-Use camera as INDEX for camera keys. Mutations save automatically.`);
+Use @LAYER_ID for a stable layer reference. Use camera as INDEX for camera keys. Mutations save automatically.`);
   if (cmd === "ai" || cmd === "parts") {
     if (!index || fs.existsSync(file))
       throw Error("Provide a new project path and source");
@@ -59,7 +59,7 @@ Use camera as INDEX for camera keys. Mutations save automatically.`);
       : readProject(file);
   const before = p && p.layers.some(l=>l.locked||l.shapeLock) && copyState(p);
   function get(i) {
-    const n = i === "camera" ? p.camera : p.layers[Number(i)];
+    const n = i === "camera" ? p.camera : String(i).startsWith("@") ? p.layers.find(n=>n.id===i.slice(1)) : p.layers[Number(i)];
     if (!n) throw Error("Unknown layer " + i);
     return n;
   }
@@ -176,8 +176,9 @@ Use camera as INDEX for camera keys. Mutations save automatically.`);
       l.original ??= { src: l.src, box: l.box };
       Object.assign(l, base);
       delete l.curve; delete l.draftCurve; delete l.maskPartner; delete l.selection; delete l.editMask;
+      const position=p.layers.indexOf(l);
       if (!clone)
-        p.layers.splice(+index, 0, {
+        p.layers.splice(position, 0, {
           ...copyState(l),
           ...part,
           curve:curve?{points:curve.points,subtract:false}:undefined,
@@ -186,7 +187,7 @@ Use camera as INDEX for camera keys. Mutations save automatically.`);
           name: a,
           maskPartner: l.id,
         });
-      if (!clone) l.maskPartner = p.layers[+index].id;
+      if (!clone) l.maskPartner = p.layers[position].id;
       break;
     }
     case "key":

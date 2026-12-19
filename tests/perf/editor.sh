@@ -9,6 +9,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 node bundle.mjs
 python tests/sample.py "$tmp/art.png"
+node tests/perf/headless.mjs . "$tmp/art.png" "$out/character" character
+bash tests/perf/character-video.sh "$out/character"
 ./manga import "$tmp/test.json" "$tmp/art.png"
 ./manga trace "$tmp/test.json" 0 150 90 > "$out/anchors.json"
 node tests/perf/headless.mjs . "$tmp/test.json" "$out/proposal" proposal

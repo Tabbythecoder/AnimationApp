@@ -187,3 +187,7 @@ Mã nguồn [Stretchy Studio](https://github.com/MangoLion/stretchystudio) nằm
 ## Kiểm thử
 
 Chạy `./build-web.sh` sau khi sửa giao diện. Có thể build bằng Node khi không có esbuild. `npm test` chạy kiểm thử thuật toán, sự kiện giao diện với DOM mô phỏng, CLI live và quy trình tách ảnh đến xuất MP4. `bash tests/all.sh` còn dựng bộ cài Linux và kiểm tra FFmpeg đi kèm. Các bài kiểm thử cũ dùng Pillow được giữ riêng. Cần kiểm tra trực tiếp trên máy có màn hình để đánh giá độ mượt, màu và thao tác bút.
+
+## Character Workspace
+
+Xem [tách và duyệt nhiều vùng, gắn khớp và điều khiển bằng Live](character.md).
