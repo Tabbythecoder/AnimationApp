@@ -1,3 +1,4 @@
+import {ffmpeg} from "./media.js";
 import { alphaBounds } from "./raster-data.js";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -11,7 +12,7 @@ function convert(input, args, format = []) {
     fs.writeFileSync(dir + "/in", input);
     const fd = fs.openSync(dir + "/in", "r");
     let r;
-    try { r = spawnSync("ffmpeg", ["-v", "error", "-threads","1", "-protocol_whitelist", "pipe", ...format, "-i", "pipe:0", "-frames:v", "1","-threads","1", ...args, dir + "/out"], { stdio: [fd, "ignore", "inherit"] });
+    try { r = spawnSync(ffmpeg(), ["-v", "error", "-threads","1", "-protocol_whitelist", "pipe", ...format, "-i", "pipe:0", "-frames:v", "1","-threads","1", ...args, dir + "/out"], { windowsHide: true, stdio: [fd, "ignore", "inherit"] });
     }finally{fs.closeSync(fd)}
     if (r.error || r.status) throw r.error || Error("Image conversion failed");
     return fs.readFileSync(dir + "/out");

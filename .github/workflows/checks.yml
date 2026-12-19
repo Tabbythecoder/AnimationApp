@@ -7,13 +7,31 @@ on:
 permissions:
   contents: read
 jobs:
+  windows-media:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y g++-mingw-w64-x86-64-posix nasm
+          bash packaging/media.sh win32
+      - uses: actions/upload-artifact@v6
+        with:
+          name: media-win32
+          path: build/media-win32/
+          retention-days: 1
+          if-no-files-found: error
   editor:
+    needs: windows-media
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -45,41 +63,47 @@ jobs:
         run: |
           node tests/live.mjs
           bash tests/manual.sh
+      - name: Install pinned build tools
+        run: |
+          npm ci --ignore-scripts
+          node node_modules/electron/install.js
       - name: Build and test Linux packages
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y libarchive-tools desktop-file-utils
+          sudo apt-get install -y libarchive-tools desktop-file-utils nasm xvfb
           bash package.sh
-          MANGA_CLI=./dist/MotionManga.AppImage bash tests/manual.sh
-          bash packaging/linux.sh
+          bash tests/package.sh
+          xvfb-run -a node tests/installed.mjs dist/production/linux-unpacked/animationapp x11
           docker run --rm -e BUILDER_UID="$(id -u)" -v "$PWD/packaging:/build/packaging:ro" -v "$PWD/dist:/build/dist" \
             archlinux:base-devel bash -ec '
               useradd -m -u "$BUILDER_UID" builder
               runuser -u builder -- bash /build/packaging/arch.sh'
-          mkdir -p build/check
-          bsdtar -xf dist/*.pkg.tar.zst -C build/check
-          build/check/usr/bin/animationapp --cli help
-          cd dist
-          sha256sum *.AppImage *.deb *.pkg.tar.zst > linux.sha256
+          cd dist/production
+          sha256sum AnimationApp-x86_64.AppImage AnimationApp-amd64.deb AnimationApp-x86_64.pkg.tar.zst AnimationApp-media-source.tar.gz > linux.sha256
+      - uses: actions/download-artifact@v6
+        if: runner.os == 'Windows'
+        with:
+          name: media-win32
+          path: build/media-win32
       - name: Build, install and uninstall Windows package
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
-            choco install innosetup --yes --no-progress
-          }
-          ./packaging/windows.ps1 -SmokeTest
+          npm run build
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./packaging/windows.ps1
       - name: Hash Windows installer
         if: runner.os == 'Windows'
-        run: cd dist && sha256sum *.exe > windows.sha256
+        run: cd dist/production && sha256sum AnimationApp-Setup-x64.exe > windows.sha256
       - uses: actions/upload-artifact@v6
         with:
           name: AnimationApp-${{ runner.os }}
           path: |
-            dist/*.exe
-            dist/*.AppImage
-            dist/*.deb
-            dist/*.pkg.tar.zst
-            dist/*.sha256
+            dist/production/*.exe
+            dist/production/*.AppImage
+            dist/production/*.deb
+            dist/production/*.pkg.tar.zst
+            dist/production/AnimationApp-media-source.tar.gz
+            dist/production/*.sha256
           if-no-files-found: error
           retention-days: 7

@@ -1,3 +1,4 @@
+import {ffmpeg} from "./media.js";
 import {warp} from "./deformation.js";
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -158,7 +159,7 @@ export async function encode(p, output, time, audio, draft) {
   // Bound x264 frame buffers on many-core machines without changing CRF.
   const hevc=p.codec==="H.265";
   args.push("-c:v",hevc?"libx265":"libx264","-threads","4",...(hevc?["-x265-params","pools=2","-tag:v","hvc1"]:["-x264-params","sync-lookahead=0"]),"-preset","veryfast","-crf",String(p.quality??16),"-pix_fmt","yuv420p","-movflags","+faststart",output);
-  const proc=spawn("ffmpeg",args,{stdio:["pipe","ignore","inherit"]});
+  const proc=spawn(ffmpeg(),args,{windowsHide:true,stdio:["pipe","ignore","inherit"]});
   let failure;
   const done=new Promise(resolve=>{
     proc.stdin.on("error",err=>failure??=err);

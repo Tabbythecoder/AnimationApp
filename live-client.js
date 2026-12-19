@@ -1,5 +1,6 @@
 import {validate} from "./engine.js";
 import path from "node:path";
+import os from "node:os";
 import fs from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { spawnSync } from "node:child_process";
@@ -57,15 +58,20 @@ export async function request(dir, cmd, args = [], payload) {
   }
 }
 export async function live(argv) {
+  const installed = argv[0] === "--installed";
+  if (installed) argv.shift();
+  const config = process.platform === "win32" ? process.env.APPDATA
+    : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
+  const root = installed ? path.join(config, "motion-manga", "live") : liveRoot;
   if (!argv.length || argv[0] === "help")
-    return console.log(`./manga live [--session UUID] COMMAND
+    return console.log(`./manga live [--installed] [--session UUID] COMMAND
 sessions | status | list | composition INDEX|parent | select INDEX|camera | mode Masking|Rigging|Animation|Compositing
 seek MS | play | pause | undo | redo | fit | canvas NEW.png
 open PROJECT.json | ai IMAGE | parts OPTIMIZED [ORIGINAL] | save NEW.json | draft OUT.mp4 | preview OUT.png [MS] | render OUT.mp4 [audio]
 source | layer | inspect | trace | propose | accept
 add IMAGE... | rig | key | ease | split | bone | suggest | mask | selection | pivot | bind | preset | mesh | audio | sync | check
 Project commands use the same arguments as ./manga help, omitting PROJECT.`);
-  const active = await sessions();
+  const active = await sessions(root);
   const target = argv[0] === "--session" ? argv.splice(0, 2)[1] : null;
   const [cmd, ...args] = argv;
   if (cmd === "sessions") return console.log(JSON.stringify(active));
@@ -78,7 +84,7 @@ Project commands use the same arguments as ./manga help, omitting PROJECT.`);
         ? "Multiple windows. Specify --session UUID"
         : "No connected window. Restart Motion Manga or enable Codex in browser.html.",
     );
-  const dir = path.join(liveRoot, match[0].id);
+  const dir = path.join(root, match[0].id);
   const send = (cmd, args, payload) => request(dir, cmd, args, payload);
   const show = (v) => console.log(JSON.stringify(v, null, 2));
   if (
@@ -141,7 +147,7 @@ Project commands use the same arguments as ./manga help, omitting PROJECT.`);
       flag: "wx",
       mode: 0o600,
     });
-  const tmp = await fs.mkdtemp(path.join(liveRoot, "edit-"));
+  const tmp = await fs.mkdtemp(path.join(root, "edit-"));
   try {
     const file = path.join(tmp, "scene.json");
     if (!["ai", "parts"].includes(cmd))

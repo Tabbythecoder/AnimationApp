@@ -10,9 +10,11 @@ Không đưa bí mật, đường dẫn máy cá nhân, tranh riêng, cache, mod
 
 ## Kiểm tra bộ cài
 
-- Linux x86_64 cần gcc, bsdtar, FFmpeg, dpkg-deb và desktop-file-validate. Chạy `bash package.sh` cho AppImage và `bash packaging/linux.sh` cho DEB. Từ máy Arch có base-devel, chạy tiếp `bash packaging/arch.sh` bằng tài khoản thường.
-- Windows x64 cần Node.js, FFmpeg và Inno Setup 6. Chạy `./packaging/windows.ps1` từ PowerShell với thư mục build/desktop chưa tồn tại. CI chạy thử cài đặt và gỡ trên runner tạm.
-- Cả hai dùng Electron và FFmpeg bên ngoài. Kiểm tra quyền phân phối, shortcut, lưu, mở lại, xuất MP4 và gỡ cài đặt trên máy thật trước khi phát hành.
+Xem [hướng dẫn dựng ứng dụng](docs/development.md) để cài công cụ. Bản desktop đóng gói sẵn Electron và FFmpeg.
+
+- Trên Linux x86_64, chạy `bash package.sh` rồi `bash tests/package.sh`. Kiểm tra X11 và Wayland bằng `tests/installed.mjs`. Máy có makepkg sẽ tạo thêm gói Arch.
+- Trên Windows x64, CI lấy FFmpeg đã biên dịch cho Windows, dựng NSIS và chạy `packaging/windows.ps1` trên runner tạm để kiểm tra cài đặt, cài lại và gỡ.
+- Trước khi phát hành, kiểm tra quyền phân phối, shortcut, lưu, mở lại, xuất MP4 và gỡ cài đặt trên máy thật. Kèm `AnimationApp-media-source.tar.gz` và các tệp checksum.
 
 ## Phiên bản và phát hành
 

@@ -1,21 +1,19 @@
 #!/bin/bash
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/.."
-app=$PWD/dist/MotionManga.AppImage
+d=dist/production
+desktop-file-validate motion-manga.desktop
+test -x "$d/AnimationApp-x86_64.AppImage"
+test -s "$d/AnimationApp-amd64.deb"
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-XDG_DATA_HOME="$dir" ./install.sh
-desktop-file-validate "$dir/applications/motion-manga.desktop"
-grep -Fxq "Icon=$PWD/motion-manga.png" "$dir/applications/motion-manga.desktop"
-bsdtar -xOf "$app" ./motion-manga.png | cmp - motion-manga.png
-python tests/sample.py "$dir/s.png"
-cd "$dir"
-"$app" --cli import t.json s.png
-"$app" --cli preview t.json out.png
-"$app" --cli clone t.json 0 120 0 '[[140,70],[160,70],[160,100],[140,100]]'
-"$app" --cli preview t.json clone.png
-python - <<'PY'
-from PIL import Image
-assert Image.open('out.png').getpixel((150,90))==(0,0,0,255)
-assert Image.open('clone.png').getpixel((150,90))==(255,255,255,255)
-PY
+dpkg-deb -x "$d/AnimationApp-amd64.deb" "$dir"
+cmp "$dir/usr/lib/animationapp/resources/media/ffmpeg" build/media-linux/ffmpeg
+cmp "$dir/usr/lib/animationapp/resources/studio/motion-manga.png" motion-manga.png
+test -f "$dir/usr/lib/animationapp/resources/studio/upstream/stretchystudio/LICENSE"
+test ! -e "$dir/usr/lib/animationapp/resources/studio/.git"
+tar -xzf "$d/AnimationApp-media-source.tar.gz" -C "$dir"
+cmp "$dir/packaging/media.sh" packaging/media.sh
+cmp "$dir/packaging/media.sha256" packaging/media.sha256
+(cd "$dir/build/media-src" && sha256sum -c ../../packaging/media.sha256)
+bash tests/media.sh "$dir/usr/lib/animationapp/resources/media/ffmpeg"

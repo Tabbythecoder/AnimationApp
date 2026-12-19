@@ -7,6 +7,6 @@
 
 Không kèm model, dữ liệu mẫu hoặc bộ thư viện Python của See-through. README upstream ghi nhận bản quyền riêng của Tohoku Zunko Project. Phải kiểm tra điều khoản riêng cho từng tài nguyên trước khi phân phối. Khi phân phối lại mã Apache-2.0, giữ giấy phép, các thông báo áp dụng, NOTICE nếu có và đánh dấu tệp đã sửa.
 
-Node.js và Electron dùng giấy phép MIT kèm thông báo thành phần bên thứ ba. FFmpeg có thể dùng LGPL hoặc GPL tùy bản build. Ứng dụng gọi các runtime cài bên ngoài. Không kèm các binary này, bộ font, mô hình hoặc ONNX Runtime. Gói npm của Stretchy Studio chỉ cung cấp metadata cho các module được dùng, không chạy npm install trong submodule.
+Bản desktop đóng gói Electron, Node.js và thông báo giấy phép Chromium. FFmpeg chạy dưới dạng tiến trình riêng. Bản dựng bật GPL với libx264 và libx265, kèm LAME và zlib. Xem [FFmpeg](https://ffmpeg.org/legal.html), [x264](https://www.videolan.org/developers/x264.html) và các giấy phép trong resources/media/licenses. Khi phân phối, cung cấp cùng phiên bản mã nguồn và script dựng trong AnimationApp-media-source.tar.gz. Kiểm tra quyền phân phối codec tại thị trường phát hành.
 
 Repo riêng tư chưa công bố giấy phép cho mã gốc và logo AnimationApp. Kiểm tra quyền sử dụng logo, nội dung và giấy phép runtime trước khi phát hành công khai.

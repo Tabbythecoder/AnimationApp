@@ -19,17 +19,29 @@ export function catalog(directory,dialog,shell,win){
   let list=[];
   try{list=JSON.parse(fs.readFileSync(index,"utf8"))}catch(e){if(e.code!=="ENOENT")throw e}
   const persist=()=>atomic(index,JSON.stringify(list),true);
+  const modifiedAt=file=>fs.statSync(file,{throwIfNoEntry:false})?.mtimeMs??null;
+  // Never rotate a damaged manifest over the last readable backup.
+  const recovered=new Map();
+  async function write(file,project,portable){
+    const backup=recovered.get(file)!==modifiedAt(file);
+    await run({op:"write",file,project,portable,backup});
+    recovered.delete(file);
+  }
   const info=(file,project,thumb)=>{
     const old=list.find(x=>x.file===file);
     const {w,h,fps,duration}=project;
-    const modified=fs.statSync(file).mtimeMs;
+    const modified=modifiedAt(file);
     const item={id:old?.id||randomUUID(),name:project.name||path.parse(file).name,file,w,h,fps,duration,
       thumb:thumb??(old?.modified===modified?old.thumb:undefined),modified,portable:isPortable(file)};
     list=[item,...list.filter(x=>x.file!==file)];persist();return item;
   };
   async function load(file){
     for(;;){
-      try{return await run({op:"read",file})}
+      try{
+        const project=await run({op:"read",file});
+        recovered.delete(file);
+        return project;
+      }
       catch(err){
         const missing=/^(?:Missing|Damaged) (assets\/[a-f0-9]{64}\.\w+)$/.exec(err.message);
         if(missing){
@@ -38,9 +50,13 @@ export function catalog(directory,dialog,shell,win){
           relink(file,missing[1],pick.filePaths[0]);continue;
         }
         if(!fs.existsSync(file+".bak"))throw err;
+        const modified=modifiedAt(file);
         const {response}=await dialog.showMessageBox(win,{message:"Open the previous backup?",detail:err.message,buttons:["Cancel","Recover"]});
         if(!response)return;
-        return run({op:"read",file:file+".bak"});
+        const project=await run({op:"read",file:file+".bak"});
+        if(modifiedAt(file)!==modified)continue;
+        recovered.set(file,modified);
+        return project;
       }
     }
   }
@@ -86,9 +102,9 @@ export function catalog(directory,dialog,shell,win){
       if(data.id&&!item)throw Error("Unknown project");
       const file=item?.file||await choose(data.project.name,data.dir,data.portable);
       if(!file)return;
-      if(item&&fs.existsSync(file)&&fs.statSync(file).mtimeMs!==data.modified)
+      if(item&&modifiedAt(file)!==data.modified)
         throw Error("Project changed on disk. Save As to keep both versions.");
-      await run({op:"write",file,project:data.project,portable:item?.portable??data.portable});
+      await write(file,data.project,item?.portable??data.portable);
       return info(file,data.project,data.thumb);
     }
     if(!item)throw Error("Unknown project");
@@ -109,7 +125,7 @@ export function catalog(directory,dialog,shell,win){
       const file=op==="rename"?item.file:await choose(name,path.dirname(item.file),item.portable);
       if(!file)return;
       if(op==="duplicate"&&file===item.file)throw Error("Choose another location");
-      await run({op:"write",file,project,portable:item.portable});
+      await write(file,project,item.portable);
       return info(file,project,item.thumb);
     }
     throw Error("Unknown project action");

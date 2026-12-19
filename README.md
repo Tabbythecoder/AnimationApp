@@ -4,33 +4,16 @@ Trình biên tập motion manga chạy offline. Tách lớp bằng mask, đặt 
 
 ![Workspace của AnimationApp với lớp tóc, nhân vật mẫu và timeline](docs/images/workspace.png)
 
-## Installation
+## Download
 
-Cần Git, Node.js 22.16 trở lên, Electron và FFmpeg có libx264 trong PATH. Dùng tài khoản có quyền truy cập repo.
+[Mở GitHub Releases](https://github.com/Tabbythecoder/AnimationApp/releases) và chọn tệp cho máy của bạn. Bản desktop đang được thử nghiệm nội bộ. Nếu chưa thấy bản phát hành, bộ cài chưa sẵn sàng để tải.
 
-```sh
-git clone https://github.com/Tabbythecoder/AnimationApp.git
-cd AnimationApp
-git submodule update --init upstream/stretchystudio
-```
-
-### Linux
-
-Gói dựng sẵn trong Actions gồm AppImage (cần bsdtar), DEB và Arch. Từ mã nguồn, chạy lệnh sau.
-
-```sh
-./start
-```
-
-### Windows
-
-Chạy bộ cài EXE từ Actions hoặc dùng PowerShell trong thư mục dự án.
-
-```powershell
-electron .
-```
-
-Bản preview đã được kiểm tra trên Linux. Windows cần kiểm tra thêm giao diện và xuất video trên máy thật.
+| Hệ điều hành | Tệp | Cách mở |
+| --- | --- | --- |
+| Windows x64 | `AnimationApp-Setup-x64.exe` | Mở bộ cài và chọn thư mục |
+| Linux x86_64 | `AnimationApp-x86_64.AppImage` | Cho phép thực thi trong thuộc tính tệp rồi mở |
+| Ubuntu / Debian | `AnimationApp-amd64.deb` | Mở bằng trình cài đặt phần mềm |
+| Arch Linux | `AnimationApp-x86_64.pkg.tar.zst` | Dùng trình quản lý gói hỗ trợ tệp cục bộ |
 
 ## Bắt đầu
 
@@ -38,4 +21,4 @@ Chọn **New Project** để tạo cảnh hoặc thả ảnh vào Home. Dùng **
 
 ![Home với các mẫu dự án và mục tiếp tục công việc](docs/images/home.png)
 
-[Hướng dẫn](docs/guide.md) · [Đóng góp](CONTRIBUTING.md) · [Thay đổi](CHANGELOG.md) · [Thành phần bên thứ ba](THIRD_PARTY.md)
+[Hướng dẫn](docs/guide.md) · [Phát triển](docs/development.md) · [Đóng góp](CONTRIBUTING.md) · [Thay đổi](CHANGELOG.md) · [Thành phần bên thứ ba](THIRD_PARTY.md)

@@ -82,3 +82,12 @@ await save();await goHome();
 await drop(new File([expected],"Chapter.json",{type:"application/json"}));await loaded();
 check(JSON.stringify(p)===expected&&dirty(),"Drop JSON");
 result.launcher=true;
+
+const originalEntry=await save();
+const concurrent=await library("open",originalEntry);
+concurrent.project.name="Newer edit";
+const savedElsewhere=await library("save",{...originalEntry,project:concurrent.project});
+check(savedElsewhere.modified>originalEntry.modified,"Monotonic save timestamp");
+const rejected=await save().then(()=>false,e=>e.message.includes("another tab"));
+check(rejected&&(await library("open",originalEntry)).project.name==="Newer edit","Stale save");
+result.conflict=true;

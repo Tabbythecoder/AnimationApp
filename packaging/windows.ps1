@@ -1,29 +1,25 @@
-param([switch]$SmokeTest)
+# Only on a disposable CI desktop. Never run a silent uninstall on a developer machine.
 $ErrorActionPreference = "Stop"
+if ($env:GITHUB_ACTIONS -ne "true") { throw "Run on a hosted Windows runner" }
 Set-Location "$PSScriptRoot\.."
-$env:APP_VERSION = (Get-Content package.json -Raw | ConvertFrom-Json).version
-$compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-if (!(Test-Path $compiler)) { $compiler = (Get-Command ISCC.exe).Source }
-node packaging/stage.mjs build/desktop
-if ($LASTEXITCODE) { throw "Staging failed" }
-ffmpeg -v error -y -i motion-manga.png -vf scale=256:256 -frames:v 1 -c:v png build/app.ico
-if ($LASTEXITCODE) { throw "Icon conversion failed" }
-& $compiler /Qp packaging/windows.iss
-if ($LASTEXITCODE) { throw "Installer build failed" }
-
-if (!$SmokeTest) { return }
-if ($env:GITHUB_ACTIONS -ne "true") { throw "Use a disposable hosted runner" }
-# Exercise the actual installer and the CLI from a path containing spaces.
 $dir = Join-Path $env:TEMP ("AnimationApp test " + [guid]::NewGuid())
-$exe = "dist\AnimationApp-$env:APP_VERSION-windows-x64.exe"
-$flags = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
-$install = Start-Process $exe -ArgumentList "$flags /DIR=`"$dir`"" -Wait -PassThru
-if ($install.ExitCode) { throw "Install failed" }
+$exe = "dist\production\AnimationApp-Setup-x64.exe"
+function Install-AnimationApp {
+  $install = Start-Process $exe -ArgumentList "/S /D=$dir" -Wait -PassThru
+  if ($install.ExitCode -or !(Test-Path "$dir\AnimationApp.exe")) { throw "Install failed" }
+}
+Install-AnimationApp
+$sample = Join-Path $env:TEMP ("sample-" + [guid]::NewGuid() + ".json")
 try {
-  if (!(Test-Path "$dir\packaging\AnimationApp.cmd")) { throw "Launcher missing" }
-  node "$dir\manga" help
-  if ($LASTEXITCODE) { throw "CLI failed" }
+  foreach ($folder in "DesktopDirectory","Programs") {
+    $link = Join-Path ([Environment]::GetFolderPath($folder)) "AnimationApp.lnk"
+    if (!(Test-Path $link)) { throw "Shortcut missing at $link" }
+  }
+  Set-Content -Path $sample -Value '{"name":"Keep this project"}'
+  Install-AnimationApp
+  node tests/installed.mjs "$dir\AnimationApp.exe"
+  if ($LASTEXITCODE) { throw "Offline editor test failed" }
 } finally {
-  $uninstall = Start-Process "$dir\unins000.exe" -ArgumentList $flags -Wait -PassThru
-  if ($uninstall.ExitCode) { throw "Uninstall failed" }
+  $uninstall = Start-Process "$dir\Uninstall AnimationApp.exe" -ArgumentList "/S" -Wait -PassThru
+  if ($uninstall.ExitCode -or !(Test-Path $sample)) { throw "Uninstall failed" }
 }

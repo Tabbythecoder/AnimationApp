@@ -78,6 +78,6 @@ export function writeProject(project,input,portable=false,backup=true){
   atomic(file,json,backup);
 }
 export function isPortable(file){
-  return fs.existsSync(file)&&(fs.statSync(file).isDirectory()||
-    (path.basename(file)==="scene.json"&&fs.existsSync(path.join(path.dirname(file),"assets"))));
+  return fs.statSync(file,{throwIfNoEntry:false})?.isDirectory()||
+    (path.basename(file)==="scene.json"&&fs.existsSync(path.join(path.dirname(file),"assets")));
 }

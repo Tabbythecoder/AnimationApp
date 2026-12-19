@@ -1,0 +1,4 @@
+#!/bin/sh
+# Keep Chromium sandboxing enabled. Hosts without user namespaces should use DEB/Arch.
+set -eu
+exec "${APPDIR:-$(dirname "$0")}/animationapp" "$@"
