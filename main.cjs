@@ -1,4 +1,3 @@
-const { Worker } = require("node:worker_threads");
 const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
 const path = require("node:path"),
   fs = require("node:fs");
@@ -55,12 +54,27 @@ app.whenReady().then(async () => {
   win.removeMenu();
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (ev) => ev.preventDefault());
+  const {exportQueue}=await moduleAt("export-queue.js");
+  const {probeEncoders}=await moduleAt("video-encoding.js");
+  let encoders;
+  const scan=()=>encoders??=probeEncoders().catch(error=>{encoders=null;throw error});
+  const queue=exportQueue(status=>{
+    if(!win.isDestroyed())win.webContents.send("export-progress",status);
+  });
+  win.on("close",event=>{
+    if(!queue.busy)return;
+    event.preventDefault();
+    dialog.showMessageBoxSync(win,{message:"Finish or cancel queued exports before closing."});
+  });
   ipcMain.handle("action", async (_, cmd, data) => {
     if (
       _.sender !== win.webContents ||
       _.senderFrame !== win.webContents.mainFrame
     )
       throw Error("Invalid sender");
+    if(cmd==="encoders")return scan();
+    if(cmd==="cancel-export")return queue.cancel(data);
+    if(cmd==="graphics")return app.getGPUFeatureStatus();
     if(cmd.startsWith("project-"))return projects(cmd.slice(8),data);
     if (cmd === "archive") return archive(data);
     if (cmd === "live-start") {
@@ -110,12 +124,15 @@ app.whenReady().then(async () => {
       });
       if (!r.canceled) {
         if (cmd === "save") save(data, r.filePath);
-        else await new Promise((resolve, reject) => {
-          const worker = new Worker(path.join(appDir, "render-worker.js"), { workerData: { ffmpeg: ffmpeg(), project: data, path: r.filePath, draft: cmd === "draft" } });
-          worker.once("error", reject);
-          worker.once("message", resolve);
-          worker.once("exit", code => { if (code) reject(Error("Render worker stopped")) });
-        });
+        else {
+          const {exportEncoder,exportPreset,exportArea,...project}=data;
+          const options={preset:exportPreset,workArea:!!exportArea};
+          if(exportEncoder&&exportEncoder!=="CPU"){
+            if(!(await scan()).includes(exportEncoder))throw Error("Unavailable encoder. Select CPU in Settings.");
+            options.encoder=exportEncoder;
+          }
+          return queue.enqueue(project,r.filePath,cmd==="draft",options);
+        }
         return r.filePath;
       }
     }

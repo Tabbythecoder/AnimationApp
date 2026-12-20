@@ -5,7 +5,7 @@
   "desktopName": "animationapp.desktop",
   "type": "module",
   "scripts": {
-    "test": "node test.mjs && node tests/projects.mjs && node tests/quality.mjs && node tests/advanced.mjs && node tests/live.mjs && bash tests/manual.sh",
+    "test": "node test.mjs && node tests/projects.mjs && node tests/quality.mjs && node tests/queue.mjs && node tests/advanced.mjs && node tests/live.mjs && bash tests/manual.sh",
     "start": "electron .",
     "prebuild": "node packaging/icons.mjs",
     "build": "electron-builder --config packaging/builder.cjs --publish never --x64"

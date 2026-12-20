@@ -82,3 +82,23 @@ Cảnh thứ hai gắn matte cho một nửa số lớp, mọi lớp có key xoa
 | 1000 | 1,546 → 0,544 | 2,051 → 1,001 | 2,175 → 1,161 |
 
 p99 ở 100 lớp tăng 0,022 ms. Chi phí bộ nhớ riêng của Map chưa đo tách biệt.
+
+## Đợt 4 · #11
+
+Linux x64, cùng máy với đợt 3. Trung vị của ba tiến trình Node, cùng đầu vào trên mỗi cặp đo.
+
+| Ca đo | Trước | Sau |
+|---|---:|---:|
+| Dựng 1080p, nền tĩnh và cánh tay xoay, warm p50 (ms) | 0,850 | 0,254 |
+| Warm p95 (ms) | 1,032 | 0,360 |
+| Peak RSS Node (MiB) | 97,3 | 96,9 |
+| 100.000 lượt tra 1.000 key mask (ms) | 192,8 | 4,86 |
+| Dựng 300 khung, 54 lớp (ms) | 753 | 759 |
+| Xuất MP4 H.264 và AAC 10 giây (ms) | 2193 | 2231 |
+| Peak RSS Node khi chạy cả hai bước (MiB) | 212 | 223 |
+
+Chạy `node tests/perf/damage.mjs` với 150 khung, bỏ khung đầu khi tính phân vị. Cả sáu lần có cùng SHA-256 RGBA. Chạy `node tests/perf/lookup.mjs` với thứ tự thời gian không tuần tự cho cùng tổng 2047620000. Chỉ đo tra key, chưa tách RSS của bước này.
+
+Chạy lại tests/perf/stream.mjs với clip đợt 3. Trong lần xuất, trung vị dựng là 751 ms và chờ ghi pipe 1406 ms. Thời gian ghi gồm truyền dữ liệu và chờ FFmpeg nhận thêm, không phải phép đo riêng thời gian mã hóa. Tổng thời gian và RAM đều tăng nhẹ. Hash RGBA và luồng H.264 trùng bản trước. Tệp MP4 thay đổi vì AAC được giới hạn theo thời lượng hình. ffprobe báo 300 khung và hai luồng dài 10 giây. Ca Work Area 0,5 giây trước có AAC dài 0,981 giây, sau sửa cả hai luồng dài 0,5 giây, 15 khung.
+
+Zen headless chạy tests/perf/frames.js xác nhận 2 lần dùng lại, 3 lần dựng mới, không giữ hình sai sau chỉnh key hoặc tắt cache. Kiểm tra Worker song song so với đường đồng bộ trong tools.js. Electron X11 và Wayland đã qua tests/installed.mjs, gồm kiểm tra tiến độ và khởi tạo thực libx264, libx265. Chưa có số đo GPU phần cứng. Gói Linux dùng lại FFmpeg đã biên dịch.

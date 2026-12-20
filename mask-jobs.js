@@ -17,21 +17,41 @@ function processPixels(job, functions) {
   return data;
 }
 const methods={clean:cleanMask,region,morph};
-let worker,idle,active=false;
-function retire(){
-  worker?.terminate();
-  worker=null;
+// Independent canvases may run in parallel. Queue work before reading pixels
+// so pending requests do not retain additional full-size RGBA arrays.
+const slots=[],waiting=[],pending=new WeakMap();
+let workerLimit=0;
+export function maskWorkers(limit){
+  workerLimit=limit===1||limit===2?limit:0;
 }
-function runWorker(job) {
+function acquire(){
+  const capacity=workerLimit||(navigator.hardwareConcurrency>=4?2:1);
+  let slot=slots.find(s=>!s.busy);
+  if(slots.filter(s=>s.busy).length>=capacity)return new Promise(resolve=>waiting.push(resolve));
+  if(!slot){slot={};slots.push(slot)}
+  slot.busy=true;
+  clearTimeout(slot.idle);
+  return slot;
+}
+function retire(slot){
+  slot.worker?.terminate();
+  slot.worker=null;
+}
+function release(slot){
+  if(waiting.length){waiting.shift()(slot);return}
+  slot.busy=false;
+  slot.idle=setTimeout(()=>retire(slot),15000);
+}
+function runWorker(slot,job) {
+  let worker=slot.worker;
   if(!worker){
     const source=[
       "const methods={clean:",cleanMask.toString(),",region:",region.toString(),",morph:",morph.toString(),"};",
       "onmessage=e=>{const result=(",processPixels.toString(),")(e.data,methods);postMessage(result,[result.buffer])}"
     ];
     const url=URL.createObjectURL(new Blob(source,{type:"text/javascript"}));
-    try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+    try{worker=slot.worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
   }
-  clearTimeout(idle);
   return new Promise((resolve,reject)=>{
     worker.onmessage=e=>resolve(e.data);
     worker.onmessageerror=worker.onerror=e=>{e.preventDefault();reject(Error("Worker unavailable"))};
@@ -40,29 +60,32 @@ function runWorker(job) {
 }
 
 export async function filterMask(name,c,args){
+  const prior=pending.get(c.canvas);
+  const run=prior?prior.then(()=>filter(name,c,args)):filter(name,c,args);
+  pending.set(c.canvas,run);
+  try{return await run}
+  finally{if(pending.get(c.canvas)===run)pending.delete(c.canvas)}
+}
+async function filter(name,c,args){
   const {width:w,height:h}=c.canvas;
-  const pixels=c.getImageData(0,0,w,h);
-  const job={name,w,h,args,data:pixels.data};
-  if(w*h<250000||typeof Worker==="undefined"||active){
-    processPixels(job,methods);
+  function fallback(){
+    const pixels=c.getImageData(0,0,w,h);
+    processPixels({name,w,h,args,data:pixels.data},methods);
     c.putImageData(pixels,0,0);
     return false;
   }
-  active=true;
+  if(w*h<250000||typeof Worker==="undefined")return fallback();
+  const slot=await acquire();
   try{
-    const data=await runWorker(job);
+    const pixels=c.getImageData(0,0,w,h);
+    const data=await runWorker(slot,{name,w,h,args,data:pixels.data});
     c.putImageData(new ImageData(data,w,h),0,0);
-    worker.onmessage=worker.onerror=worker.onmessageerror=null;
-    idle=setTimeout(retire,15000);
+    slot.worker.onmessage=slot.worker.onerror=slot.worker.onmessageerror=null;
     return true;
   }catch{
-    retire();
-    // The transferred array may be detached. Re-read the original canvas.
-    const retry=c.getImageData(0,0,w,h);
-    processPixels({...job,data:retry.data},methods);
-    c.putImageData(retry,0,0);
-    return false;
-  }finally{active=false}
+    retire(slot);
+    return fallback();
+  }finally{release(slot)}
 }
 
 export async function wand(c,image,pt,{subtract,tolerance}){

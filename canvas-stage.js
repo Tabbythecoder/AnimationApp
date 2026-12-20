@@ -48,7 +48,23 @@ function paint(c, p, matrix, list, start, end, paper,buffer) {
 export function createStage(){
   let base, previous=[], cached=[], frame;
   let tint,matte;
-  function composite(c,p,matrix,list,paper,fade){
+  const frames=new Map(),ids=new WeakMap();
+  let serial=0;
+  function imageId(image){
+    if(!ids.has(image))ids.set(image,++serial);
+    return ids.get(image);
+  }
+  let bytes=0,hits=0,misses=0;
+  function evict(limit){
+    while(frames.size && (bytes>limit||frames.size>256)){
+      const key=frames.keys().next().value;
+      const old=frames.get(key);
+      bytes-=old.size;
+      old.canvas.width=0;
+      frames.delete(key);
+    }
+  }
+  function composite(c,p,matrix,list,paper,fade,cacheMiB=0){
     const {width:w,height:h}=c.canvas;
     const next=[w,h,p.w,p.h,...matrix,paper,p.background];
     function buffer(){
@@ -57,7 +73,32 @@ export function createStage(){
     }
     if(!frame || !frame.every((v,i)=>v===next[i])){
       previous=[];cached=[];
+      evict(0);
       frame=next;
+    }
+    // Only reuse fully resolved immutable draws. Never store mutable pin canvases,
+    // mask edits, or the editor overlays drawn later on the display canvas.
+    const limit=Math.min(1024,Math.max(0,Number(cacheMiB)||0))*1048576;
+    const size=w*h*4+list.length*256;
+    evict(limit);
+    let key,signature;
+    if(size && size<=limit && list.length && list.every(op=>
+        op.image instanceof Image && !op.pin && !op.dynamic && !op.clips && !op.matte)){
+      // This short key picks a candidate only. Verify every operation on a hit.
+      // Store compact image IDs, never layer objects or decoded source images.
+      signature=list.map(({image,blend,alpha,m,rows})=>({image:imageId(image),blend,alpha,m,rows}));
+      const top=signature.at(-1);
+      key=[list.length,fade,top.alpha,...top.m].join("/");
+      const old=frames.get(key);
+      if(old && old.fade===fade && old.list.length===list.length &&
+          commonPrefix(old.list,signature)===list.length){
+        frames.delete(key);frames.set(key,old);
+        hits++;
+        c.clearRect(0,0,w,h);
+        c.drawImage(old.canvas,0,0);
+        return;
+      }
+      misses++;
     }
     const stable=commonPrefix(list,previous);
     const valid=stable>=cached.length;
@@ -76,6 +117,16 @@ export function createStage(){
       c.save();c.setTransform(...matrix);c.globalAlpha=fade;
       c.fillStyle="#000";c.fillRect(0,0,p.w,p.h);c.restore();
     }
+    if(key){
+      const old=frames.get(key);
+      if(old){bytes-=old.size;frames.delete(key)}
+      evict(limit-size);
+      const target=old?.target||surface(c.canvas);
+      target.clearRect(0,0,w,h);
+      target.drawImage(c.canvas,0,0);
+      frames.set(key,{target,canvas:target.canvas,size,list:signature,fade});
+      bytes+=size;
+    }
     previous=list;
     if(!count)cached=[];
   }
@@ -92,5 +143,5 @@ export function createStage(){
     tint.restore();
     c.save();c.globalAlpha=alpha;c.drawImage(tint.canvas,0,0);c.restore();
   }
-  return {composite,overlay,clear(){base=matte=tint=frame=null;previous=[];cached=[]}};
+  return {composite,overlay,stats:()=>({hits,misses,bytes}),clear(){evict(0);hits=misses=0;base=matte=tint=frame=null;previous=[];cached=[]}};
 }

@@ -84,7 +84,15 @@ export function pasteKeys(p,sets,n,t){
   }
 }
 export function maskFrame(l,t){
-  return l.maskKeys?.findLast(k=>k.time<=t)||l.maskKeys?.[0];
+  const keys=l.maskKeys;
+  if(!keys?.length)return;
+  let low=0,high=keys.length;
+  while(low+1<high){
+    const mid=(low+high)>>>1;
+    if(keys[mid].time<=t)low=mid;
+    else high=mid;
+  }
+  return keys[low];
 }
 export function captureMask(l,t){
   if(!l.mask||!l.maskSource||l.selection)throw Error("Apply your mask first");

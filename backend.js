@@ -34,7 +34,7 @@ export function save(p, file) {
     fs.renameSync(tmp,file);
   } finally {fs.rmSync(tmp,{force:true})}
 }
-export async function render(p, output, time = null, audio = null, draft = false) {
+export async function render(p, output, time = null, audio = null, draft = false, options={}) {
   validate(p);
   const video = time === null;
   if(!p.layers.some(l=>l.src||l.comp))throw Error("Import artwork first");
@@ -48,7 +48,9 @@ export async function render(p, output, time = null, audio = null, draft = false
         { flag: "wx" },
       );
     audio = audio || embedded;
-    await encode(p,tmp,time,audio,draft);
+    await encode(p,tmp,time,audio,draft,options);
+    options.signal?.throwIfAborted();
+    if(!fs.statSync(tmp).size)throw Error("Empty export");
     fs.renameSync(tmp, output);
   } finally {
     if (embedded) fs.rmSync(embedded, { force: true });

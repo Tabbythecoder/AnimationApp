@@ -491,3 +491,17 @@ body.reduceMotion *,body.reduceMotion *::before,body.reduceMotion *::after {tran
 .proposalRow canvas { background: #1a1c1f; border-radius: 2px }
 .proposalRow button:last-child { flex: 1; text-align: left }
 .characterSetup h3:not(:first-child) { margin-top: 8px }
+
+#exportQueue {
+  position:fixed; bottom:14px; right:14px; z-index:90;
+  display:grid; gap:4px; max-width:min(390px,90vw);
+}
+#exportQueue > div {
+  display:flex; align-items:center; gap:12px; padding:10px;
+  background:#25292f; border:1px solid #505964; border-radius:5px;
+  box-shadow:0 4px 16px #0005;
+}
+#exportQueue span {
+  flex:1; white-space:pre-line; overflow-wrap:anywhere;
+  font-size:12px; line-height:1.55; font-variant-numeric:tabular-nums;
+}

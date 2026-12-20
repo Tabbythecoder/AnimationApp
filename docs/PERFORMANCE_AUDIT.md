@@ -29,3 +29,11 @@ home.js thêm Auto, 33% và 12,5% vào cài đặt hiện có. ui.js đo thời 
 
 - renderer.js từng bỏ ảnh ngay khi ra khỏi danh sách lệnh vẽ. Với mask luân phiên, ảnh cũ phải giải mã lại mỗi khi quay về. Giữ tối đa 128 ảnh tạm ẩn theo thứ tự sử dụng, giới hạn 16 MiB dữ liệu RGBA ngoài các lớp đang dùng. Giải phóng khi kết thúc lượt xuất. Ảnh vượt ngân sách được bỏ ngay khi ẩn. Bộ nhớ tổng có thể tăng ở cảnh nhiều nguồn khác nhau. tests/quality.mjs kiểm tra pixel, số lần giải mã và loại ảnh cũ.
 - composite.js từng duyệt danh sách lớp cho từng matte. Tạo Map khi gặp matte đầu tiên, giới hạn trong lần gọi drawList hiện tại để tránh giữ liên kết cũ sau chỉnh sửa. tests/perf/reuse.mjs đo riêng chi phí lập danh sách.
+
+## Đợt 4 · #11
+
+- renderer.js dùng giới hạn vùng ghép từ khung trước để khôi phục phần nền bị che. Dựng lại toàn bộ tiền cảnh theo thứ tự cũ. Nếu thay nền hoặc fade toàn màn hình thì giữ đường đầy đủ. animation.js dùng tìm kiếm nhị phân trên maskKeys được kiểm tra thứ tự khi mở.
+- canvas-stage.js giữ các khung trong RAM theo giới hạn riêng, mặc định tắt. Kiểm tra ma trận viewport và từng lệnh vẽ, dùng ID yếu cho ảnh và bỏ qua pin, clip, matte, ảnh đang sửa. Giới hạn là ước tính, chưa gồm chi phí driver. ui.js chỉ duyệt các hàng timeline nhìn thấy. preview.js đếm lượt tải texture và vẽ của khung xem layer.
+- mask-jobs.js phân phối yêu cầu độc lập cho tối đa hai Worker. Cùng canvas luôn chờ thao tác trước. Khi Worker lỗi, đọc lại pixel vì vùng nhớ cũ có thể đã chuyển đi.
+- main.cjs và export-queue.js xếp snapshot từ IPC, một tác vụ chạy và tối đa ba chờ. render-worker.js truyền tín hiệu hủy cho renderer.js. backend.js kiểm tra tệp tạm trước khi đổi tên. preload.cjs chỉ chuyển sự kiện trạng thái cho export-panel.js.
+- video-encoding.js liệt kê encoder rồi thử mã hóa ba khung thật bằng FFmpeg đang dùng. home.js và library.js lưu cài đặt trên máy. CPU mặc định, không tự đổi encoder. Các thử nghiệm tài nguyên, độ trễ và giới hạn được ghi ở PERFORMANCE_RESULTS.md.

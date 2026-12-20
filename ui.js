@@ -1,3 +1,4 @@
+import { watchExports } from "./export-panel.js";
 import { characterPanel } from "./character-panel.js";
 import { displacement, warp } from "./deformation.js";
 import { precompose, splitTime, stretch, copyKeys, pasteKeys, maskFrame, captureMask } from "./animation.js";
@@ -6,7 +7,7 @@ import { library, prefs, applyPrefs } from "./library.js";
 import { icon } from "./icons.js";
 import { lessons, practiceCanvas } from "./lessons.js";
 import { removeLayers, duplicateLayers, arrange, makeGroup } from "./layer-ops.js";
-import { filterMask, wand } from "./mask-jobs.js";
+import { filterMask, wand, maskWorkers } from "./mask-jobs.js";
 import { drawList } from "./composite.js";
 import { createStage } from "./canvas-stage.js";
 import { thumbnailCache } from "./thumbnails.js";
@@ -44,6 +45,7 @@ import { meshRows, drawMesh } from "./mesh.js";
 import { connectControl } from "./live-ui.js";
 import * as browser from "./browser.js";
 const desktop = window.desktop || browser;
+if(desktop.onExport)watchExports(desktop,tr);
 const audio = new Audio();
 let audioSrc,
 
@@ -821,7 +823,23 @@ function toggle(k, v) {
 }
 // Auto uses draw cost, excluding idle time between scheduled frames.
 const previewScales=[1,.75,.5,1/3,.25,.125];
-let previewLevel=0;
+let previewLevel=0,monitorLayers=0,monitorText="";
+function playbackStats(){
+  let start,frames=0,samples=[];
+  return (now,cost)=>{
+    start??=now;
+    frames++;samples.push(cost);
+    if(now-start<500)return;
+    samples.sort((a,b)=>a-b);
+    const {hits,misses,bytes}=stageRenderer.stats();
+    const rate=hits+misses?Math.round(100*hits/(hits+misses))+"%":"—";
+    const gpu=pinned&&renderer?.stats?.();
+    monitorText=" · Canvas 2D · "+Math.round((frames-1)*1000/(now-start))+" fps · p95 "+
+      samples[Math.ceil(.95*samples.length)-1].toFixed(1)+" ms · "+monitorLayers+
+      " draws · RAM "+(bytes/1048576).toFixed(1)+" MiB · hit "+rate+(gpu?" · WebGL "+gpu.uploads+" ↑ / "+gpu.draws:"");
+    start=now;frames=1;samples=[];
+  };
+}
 function previewController(){
   let slow=0,fast=0,until=0;
   return (cost,now)=>{
@@ -839,7 +857,8 @@ function previewController(){
 function playback() {
   play = !play;
   previewLevel=0;
-  const adapt=previewController();
+  monitorText="";
+  const adapt=previewController(),sample=playbackStats();
   refresh();
   if (!play) return;
   const [from,to]=p.workArea||[0,p.duration];
@@ -875,7 +894,9 @@ function playback() {
     }
     const before=performance.now();
     draw();
-    if(prefs.resolution===0 && mode!=="Masking")adapt(performance.now()-before,now);
+    const cost=performance.now()-before;
+    if(prefs.resolution===0 && mode!=="Masking")adapt(cost,now);
+    if(prefs.monitor)sample(now,cost);
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
@@ -913,7 +934,9 @@ function teardown(){
   readouts.clear();$("peek").removeAttribute?.("src");$("peek").hidden=true;
   releaseResources();p=project();revision=savedRevision=0;
 }
+maskWorkers(prefs.maskWorkers);
 function applySettings(){
+  maskWorkers(prefs.maskWorkers);
   for(const b of $("menus").querySelectorAll?.("button[data-name]")||[]){
     if(b.dataset.name)b.textContent=tr(b.dataset.name);
   }
@@ -1007,8 +1030,16 @@ async function saveProject(as=false,portable=false){
   }finally{saving=false;status()}
 }
 const save=()=>saveProject();
-function exportProject(cmd){
-  return desktop.action(cmd,{...p,exportDir:prefs.output,codec:prefs.codec,quality:prefs.quality});
+function exportProject(cmd,exportArea=false){
+  if(exportArea&&!p.workArea)throw Error("Set a work area first");
+  const snapshot={...p,exportDir:prefs.output,codec:prefs.codec,quality:prefs.quality,
+    exportArea,exportEncoder:prefs.exportEncoder,exportPreset:prefs.exportPreset};
+  if(prefs.exportEncoder==="CPU")return desktop.action(cmd,snapshot);
+  const fixed=copyState(snapshot);
+  return desktop.action(cmd,fixed).catch(error=>{
+    if(!confirm(error.message+"\nRetry using CPU?"))return;
+    return desktop.action(cmd,{...fixed,exportEncoder:"CPU"});
+  });
 }
 function scheduleRecovery(){
   status();
@@ -1584,6 +1615,10 @@ const menus = {
   },
   Export: {
     "Draft MP4 · 360p": () => exportProject("draft"),
+    "Work Area MP4": async()=>{
+      const path=await exportProject("render",true);
+      if(path)alert("Saved "+path);
+    },
     "Render MP4": async () => {
       const path = await exportProject("render");
       if (path){progress("export");alert("Saved " + path)}
@@ -2200,7 +2235,8 @@ function draw() {
     img.onload=null;
     cache.delete(src);
   }
-  stageRenderer.composite(c,p,matrix,list,!sourceOnly,fadeAt(p,t));
+  stageRenderer.composite(c,p,matrix,list,!sourceOnly,fadeAt(p,t),mode==="Masking"?0:prefs.frameCache);
+  if(prefs.monitor)monitorLayers=list.length;
   const isolated=list.findLast(op=>op.layer===l);
   if(pinned&&reference){
     const original=imageFor(reference);
@@ -2300,7 +2336,7 @@ function draw() {
       ? maskBusy?"Saving mask…":maskTool + (points.length?" · " + points.length + " points":"")
       : mode === "Rigging"
         ? rigTool
-        : tool));
+        : tool)+(play&&prefs.monitor?monitorText:""));
   textIfChanged($("clock"),
     (t / 1000).toFixed(3) + " s   /   " + p.duration / 1000 + " s");
   if(l&&easingField&&easingField!==document.activeElement){
@@ -2327,7 +2363,7 @@ function draw() {
 }
 function drawTimeline(l,W,H){
   playhead.style.height=fullHeight+"px";
-  const rows=[p.camera,...p.layers];
+  const rowCount=p.layers.length+1;
   if(timeline.width!==W)timeline.width=W;
   if(timeline.height!==H)timeline.height=H;
   const g = timeline.getContext("2d"),
@@ -2362,10 +2398,12 @@ function drawTimeline(l,W,H){
       g.lineTo(x, Y(speedGraph ? values[x - 145] : val(l, ((x - 145) * p.duration) / (W - 155), prop)));
     g.stroke();
     if (!speedGraph) for (const k of keys) g.fillRect(X(k.time) - 3, Y(k.value) - 3, 6, 6);
-  } else
-    rows.forEach((n, i) => {
-      const y = 26 * (i + 1);
-      if(y+26<rowOffset||y>rowOffset+H)return;
+  } else {
+    const first=Math.max(0,Math.ceil(rowOffset/26)-2);
+    const end=Math.min(rowCount,Math.floor((rowOffset+H)/26));
+    for(let i=first;i<end;i++){
+      const n=i?p.layers[i-1]:p.camera;
+      const y=26*(i+1);
       g.fillStyle = n === l ? "#393e45" : i % 2 ? "#25272a" : "#2b2d30";
       g.fillRect(0, y, W, 25);
       g.fillStyle = "#d3d5d9";
@@ -2388,9 +2426,10 @@ function drawTimeline(l,W,H){
         g.fillRect(-5, -5, 10, 10);
         g.restore();
       }
-    });
-  if (!graph && p.audio) {
-    const y = 26 * (rows.length + 1);
+    }
+  }
+  if (!graph && p.audio && 26*(rowCount+1)<=rowOffset+H) {
+    const y = 26 * (rowCount + 1);
     g.fillText(p.audio.name, 12, y + 17, 125);
     g.fillStyle = "#8299aa";
     const pixel = Math.max(1, X(20) - 145);

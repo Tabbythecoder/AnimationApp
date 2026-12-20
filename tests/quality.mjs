@@ -197,3 +197,14 @@ test("Returning masks share decoded pixels within one export and evict old entri
   assert.equal(run([1,2,1],false),3);
   assert.equal(run([...Array.from({length:130},(_,i)=>i),0],true),131);
 });
+
+test("Work area uses original times and stops at the exclusive end",()=>{
+  const p=project(16,9),sprite=layer("Moving",8,4);
+  sprite.src="data:image/png;base64,AA==";p.layers.push(sprite);
+  p.fps=10;p.height=9;p.duration=1000;
+  key(sprite,0,"x",0,"linear");key(sprite,1000,"x",15);
+  const read=()=>({data:Buffer.alloc(16*9*4,100),w:16,h:9});
+  const all=Array.from(renderFrames(p,null,false,read,false),f=>Buffer.from(f.data));
+  const range=Array.from(renderFrames(p,null,false,read,true,[300,700]),f=>Buffer.from(f.data));
+  assert.deepEqual(range,all.slice(3,7));
+});

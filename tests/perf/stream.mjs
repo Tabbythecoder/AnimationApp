@@ -22,6 +22,7 @@ for(;;){
   hash.update(frame.value.data);
 }
 const start=performance.now();
-await encode(p,target,null,wav,false);
-console.log(JSON.stringify({reads,count,first,ms,exportMs:performance.now()-start,
+let timings;
+await encode(p,target,null,wav,false,{onProgress:stats=>timings=stats});
+console.log(JSON.stringify({reads,count,first,ms,timings,exportMs:performance.now()-start,
   rssMiB:process.resourceUsage().maxRSS/1024,sha:hash.digest("hex")}));
