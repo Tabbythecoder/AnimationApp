@@ -1,0 +1,84 @@
+# Kết quả P0 trên Linux x64
+
+Core i5-12450HX, Node 26.13.1, cùng máy và cùng dữ liệu trước và sau. Trung vị của ba tiến trình độc lập mỗi phiên bản. Cold là khung đầu khi cache ứng dụng trống, warm là các khung sau. Không xóa cache đĩa của hệ điều hành.
+
+| Chỉ số | Trước | Sau |
+|---|---:|---:|
+| CPU 50 lớp, 15 khung 1080p, tổng dựng (ms) | 881,04 | 213,77 |
+| Khung đầu (ms) | 179,93 | 133,02 |
+| Warm p50 / p95 / p99 (ms) | 49,40 / 53,16 / 53,16 | 5,70 / 9,13 / 9,13 |
+| Peak RSS Node (MiB) | 303,1 | 173,3 |
+| Manga 54 lớp, 12 khung, tổng dựng (ms) | 2923,30 | 479,83 |
+| Khung đầu (ms) | 2914,71 | 470,79 |
+| Warm p50 / p95 / p99 (ms) | 0,69 / 1,06 / 1,06 | 0,62 / 1,63 / 1,63 |
+| Giải mã 50 PNG đang hiện (ms) | 2677,93 | 262,21 |
+| Peak RSS Node khi dựng (MiB) | 400,8 | 177,4 |
+| Xuất MP4 H.264 1080p, 0,5 giây (ms) | 2968,85 | 546,45 |
+| Tốc độ xuất gồm khởi động (khung/s) | 4,04 | 21,96 |
+| Dung lượng MP4 (byte) | 297851 | 297851 |
+| Zen headless, draw 12 pin p50 / p95 (ms) | 27 / 33 | 11 / 18 |
+| PSS đỉnh cây trình duyệt (MiB) | 2631 | 868 |
+
+Cảnh tổng hợp dùng 50 bộ đệm 1920×1080 khác nhau, mỗi vùng 56×30, 12 pin. Hàm read tạo RGBA giả lập để tách chi phí raster khỏi codec. Chi phí tạo bộ đệm tăng từ 13,46 lên 25,97 ms. Cảnh Manga dùng 0,5 giây đầu của Manga.json ở 24 FPS, 4 lớp chớp mắt đang ẩn. Đây là đoạn tĩnh, mức giảm thời gian xuất 81,6% chủ yếu do khởi động. Warm p95 tăng 0,57 ms, chỉ có 11 mẫu warm mỗi lượt. Cần chạy clip dài trước khi suy rộng.
+
+Hash SHA-256 chuỗi RGBA trước và sau giống nhau ở từng cảnh. Sáu MP4 cùng hash 6e402fdb7353eb800bd41eeea99589fc1d4a513f286f3eb4e95539531640ca22. ffprobe đếm 12 khung H.264 1920×1080. RSS Node tính đến hết lượt raster, chưa tính tiến trình FFmpeg.
+
+Zen headless dùng 12 canvas nguồn 1280×720 riêng, 5 lượt làm nóng và 45 mẫu. Đo thời gian gọi draw, chưa đo FPS hiển thị. Đỉnh PSS dao động mạnh, khoảng 1621–2716 MiB ở bản gốc. Tua tới 0, 1323, 410, 1323 ms cho ảnh giống khi xóa pool rồi vẽ lại. Kiểm tra tua chạy riêng sau benchmark.
+
+## Tái hiện
+
+Dùng cùng script trong tests/perf trên cả hai checkout. Chạy từ gốc mỗi checkout, đặt MANGA_JSON trỏ tới dữ liệu riêng. Lệnh headless cần Zen và tệp JSON đầu vào. Ca pins tự tạo scene. Dùng thư mục đầu ra trống mỗi lần.
+
+```sh
+./build-web.sh
+out=$(mktemp -d)
+for i in 1 2 3
+do
+  node tests/perf/export.mjs
+  node tests/perf/export.mjs "$MANGA_JSON" "$out/$i.mp4"
+done
+node tests/perf/headless.mjs . "$MANGA_JSON" "$out/pins" pins 3
+```
+
+Không đổi CRF, FPS, độ phân giải hoặc dữ liệu project. Các số trên đo bằng CLI và Zen, cần đo lại trên desktop đã đóng gói.
+
+## Đợt 2 · clip 10 giây với âm thanh
+
+Mốc trước là bản P0 đầu tiên đã crop ảnh. Chạy ba tiến trình Node cho mỗi bản bằng `node tests/perf/stream.mjs PROJECT WAV OUTPUT.mp4` với đường dẫn đầu ra mới mỗi lần. Dùng Manga 54 lớp, 1920×1080, 30 FPS, WAV mono 440 Hz 48 kHz. Tổng dựng loại trừ thời gian băm. Xuất chạy lại từ đầu với FFmpeg hệ thống. Các lượt đo có tải nền khác nhau, gồm một lượt sau chạy cùng Zen.
+
+| Trung vị | P0 đầu | Bản đóng gói mới |
+|---|---:|---:|
+| Dựng RGBA 300 khung (ms) | 932 | 777 |
+| Khung đầu (ms) | 473 | 487 |
+| Xuất H.264 + AAC (ms) | 2110 | 2220 |
+| Tốc độ xuất (khung/s) | 142,2 | 135,1 |
+| Peak RSS Node cả hai bước (MiB) | 190,1 | 206,4 |
+| Lượt giải mã khi dựng | 54 | 54 |
+
+Cả sáu lần có cùng SHA-256 RGBA và cùng SHA-256 MP4. ffprobe đếm 300 khung, hình dài 10 s, AAC 9,984 s như bản cũ. Chưa đo độ đồng bộ thoại. Thời gian dựng giảm 16,6%, tổng xuất tăng 5,2% trong mẫu này. Chưa kết luận cải thiện tốc độ xuất dài. Thử hai buffer cho kết quả 2152 ms với cảnh trên và 2025 ms so với 1983 ms khi thêm đối số `motion` để xoay sáu lớp. RSS tăng ở cả hai ca nên đã loại thử nghiệm.
+
+Zen headless chạy lại tests/perf/pins.js với 12 pin, draw p50 12 ms, p95 17 ms. Dùng chi phí giả lập để kiểm tra ngưỡng Auto, kích thước canvas thực, thời gian chờ và khôi phục khi dừng. Chưa đo FPS hiển thị trên GPU thật.
+
+## Đợt 3 · ảnh lặp và tra cứu matte
+
+Chạy `node tests/perf/reuse.mjs` ba lần mỗi phía trên cùng máy. Mốc trước là đợt 2. Đo 60 khung 1080p, hai PNG tổng hợp luân phiên qua 20 keyframe mask. Thời gian dựng gồm giải mã, loại trừ tạo PNG, băm và FFmpeg đầu ra.
+
+| Trung vị | Trước | Sau |
+|---|---:|---:|
+| Lượt giải mã | 20 | 2 |
+| Dựng 60 khung (ms) | 1436,54 | 179,40 |
+| Peak RSS Node (MiB) | 162,7 | 106,7 |
+
+SHA-256 RGBA của cả sáu lượt là `b0286a6fd805e4e9017925e514396b863cfe78a937f5d4d1ebc28ee5af859733`.
+
+Cảnh thứ hai gắn matte cho một nửa số lớp, mọi lớp có key xoay. Bỏ 20 lần đầu, đo 100 lần lập danh sách vẽ mỗi lượt. Bảng ghi trung vị của ba lượt theo ms. Phép đo này chưa gồm vẽ pixel hay hiển thị lên màn hình.
+
+| Lớp | p50 trước → sau | p95 trước → sau | p99 trước → sau |
+|---:|---:|---:|---:|
+| 50 | 0,038 → 0,034 | 0,094 → 0,088 | 0,152 → 0,123 |
+| 100 | 0,080 → 0,061 | 0,164 → 0,148 | 0,193 → 0,215 |
+| 200 | 0,139 → 0,106 | 0,261 → 0,209 | 0,311 → 0,287 |
+| 500 | 0,523 → 0,272 | 0,772 → 0,540 | 0,872 → 0,652 |
+| 1000 | 1,546 → 0,544 | 2,051 → 1,001 | 2,175 → 1,161 |
+
+p99 ở 100 lớp tăng 0,022 ms. Chi phí bộ nhớ riêng của Map chưa đo tách biệt.

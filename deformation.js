@@ -17,11 +17,12 @@ export function warp(data,w,h,pin,ox=0,oy=0){
   for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
     const d=Math.hypot(x-cx,y-cy)/r;
     if(d>=1)continue;
-    const f=(1-d)**2*(1+2*d),u=x-dx*f,v=y-dy*f;
+    // Preserve the full image's fractional sample even on a cropped patch.
+    const f=(1-d)**2*(1+2*d),u=x+ox-dx*f,v=y+oy-dy*f;
     const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
     let red=0,green=0,blue=0,alpha=0;
     for(let k=0;k<4;k++){
-      const xx=i+(k&1),yy=j+(k>>1);
+      const xx=i-ox+(k&1),yy=j-oy+(k>>1);
       if(xx<0||yy<0||xx>=w||yy>=h)continue;
       const z=(yy*w+xx)*4,weight=(k&1?a:1-a)*(k&2?b:1-b)*src[z+3];
       red+=weight*src[z];green+=weight*src[z+1];blue+=weight*src[z+2];alpha+=weight;

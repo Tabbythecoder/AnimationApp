@@ -41,7 +41,7 @@ const vi={
   Theme:"Giao diện",Language:"Ngôn ngữ",Create:"Tạo",Cancel:"Hủy","Project folder":"Thư mục dự án","Export folder":"Thư mục xuất",
   "Location":"Nơi lưu","Shortcuts":"Phím tắt","No projects yet":"Chưa có dự án","Duration (s)":"Thời lượng (giây)",
   "Background":"Màu nền","Width":"Rộng","Height":"Cao","Aspect ratio":"Tỷ lệ","Clear cache":"Xóa bộ nhớ đệm",
-  "Save as folder":"Lưu dạng thư mục","Autosave (s, 0 = off)":"Tự lưu (giây, 0 = tắt)","Preview size":"Kích thước xem",
+  "Save as folder":"Lưu dạng thư mục","Autosave (s, 0 = off)":"Tự lưu (giây, 0 = tắt)","Preview size":"Kích thước xem","Auto":"Tự động",
   "Preview FPS":"FPS xem","Texture cache":"Bộ nhớ texture","Undo cache (MiB)":"Bộ nhớ hoàn tác (MiB)",
   "WebGL 2 preview":"Xem bằng WebGL 2","Edge snapping":"Bắt nét","Timeline snapping":"Bắt mốc","Snap distance":"Khoảng bắt nét",
   "Sensitivity":"Độ nhạy","Default tool":"Công cụ","Interpolation":"Nội suy","Quality (CRF)":"Chất lượng (CRF)",
@@ -87,6 +87,7 @@ export function createHome(api){
         if(k==="language")show(tab);
         else if(["autosave","limit","resolution"].includes(k))updateSystem();
       });
+      if(k==="resolution")el.options[0].textContent=tr("Auto");
       if(min!=null){el.min=min;el.max=max}
     }
     function path(k,label){
@@ -104,7 +105,7 @@ export function createHome(api){
     setting("language","Language",["English","Tiếng Việt"]);path("dir","Project folder");
     setting("autosave","Autosave (s, 0 = off)",null,0,3600);
     setting("reduceMotion","Reduce motion");
-    title("Performance");setting("resolution","Preview size",[100,75,50,25]);
+    title("Performance");setting("resolution","Preview size",[0,100,75,50,33,25,12.5]);
     setting("limit","Preview FPS",[60,48,30,24,15]);setting("texture","Texture cache");
     setting("memory","Undo cache (MiB)",[32,64,128,256,512]);
     setting("gpu","WebGL 2 preview");
@@ -317,7 +318,7 @@ export function createHome(api){
   }
   function updateSystem(){
     const values=home.querySelectorAll(".system span");
-    values[0].textContent=prefs.resolution+"% · "+prefs.limit+" FPS";
+    values[0].textContent=(prefs.resolution?prefs.resolution+"%":tr("Auto"))+" · "+prefs.limit+" FPS";
     values[1].textContent=prefs.autosave?prefs.autosave+" s":tr("Off");
   }
   function layout(){

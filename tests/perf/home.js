@@ -30,6 +30,10 @@ download("result-reopened.json",expected);
 await click("menus","Home");
 await click("home","Settings");edit("Preview FPS",24,"home");
 check(JSON.parse(localStorage.getItem("studio.settings")).limit===24,"Settings persisted");
+for(const resolution of [0,12.5,33,100]){
+  edit("Preview size",resolution,"home");
+  check(JSON.parse(localStorage.getItem("studio.settings")).resolution===resolution,"Preview size "+resolution);
+}
 await click("home","Projects");await at(()=>!!document.querySelector(".recent>button"),"Projects");
 const projectMenu=()=>document.querySelector(".recent .more").click();
 projectMenu();
