@@ -819,8 +819,27 @@ function toggle(k, v) {
     s.getPropertyValue("--" + k) === "0px" ? v + "px" : "0px",
   );
 }
+// Auto uses draw cost, excluding idle time between scheduled frames.
+const previewScales=[1,.75,.5,1/3,.25,.125];
+let previewLevel=0;
+function previewController(){
+  let slow=0,fast=0,until=0;
+  return (cost,now)=>{
+    if(now<until)return;
+    const budget=1000/prefs.limit;
+    slow=cost>budget*1.05?slow+1:0;
+    fast=cost<budget*.4?fast+1:0;
+    if(slow>=5 && previewLevel<previewScales.length-1)previewLevel++;
+    else if(fast>=90 && previewLevel>0)previewLevel--;
+    else return;
+    slow=fast=0;
+    until=now+1000;
+  };
+}
 function playback() {
   play = !play;
+  previewLevel=0;
+  const adapt=previewController();
   refresh();
   if (!play) return;
   const [from,to]=p.workArea||[0,p.duration];
@@ -854,7 +873,9 @@ function playback() {
           refresh();
         });
     }
+    const before=performance.now();
     draw();
+    if(prefs.resolution===0 && mode!=="Masking")adapt(performance.now()-before,now);
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
@@ -872,6 +893,7 @@ function status(){
 }
 function releaseResources(){
   for(const im of cache.values())im.onload=null;
+  pinSurfaces.length=0;
   cache.clear();thumbnails.prune([]);stageRenderer.clear();isolatedRenderer.clear();effectPreview=null;
   renderer?.dispose?.();renderer=null;
   previousPreview=animationPreview=draftContext=strokeCanvas=null;
@@ -1398,13 +1420,29 @@ function timing(right,l){
   }
 }
 let timingOpen=false;
-function pinnedImage(im,pin){
+// Only reuse immutable Image sources on the main stage. Keep one surface per
+// draw slot, since two instances of a layer can have different poses.
+const pinSurfaces=[];
+const pinBudget=64*1024*1024;
+function pinnedImage(im,pin,pool){
   if(!im||!pin)return im;
-  const ctx=surface(im);ctx.drawImage(im,0,0);
   const x=Math.max(0,Math.floor(pin.x-2*pin.radius)),y=Math.max(0,Math.floor(pin.y-2*pin.radius));
   const w=Math.min(im.width-x,Math.ceil(4*pin.radius)+2),h=Math.min(im.height-y,Math.ceil(4*pin.radius)+2);
   if(w<=0||h<=0)return im;
-  const patch=ctx.getImageData(x,y,w,h);
+  const bytes=4*(im.width*im.height+2*w*h);
+  const reuse=pool && im instanceof Image && pool.bytes+bytes<=pinBudget;
+  let entry=reuse && pinSurfaces[pool.count];
+  if(!entry||entry.im!==im||entry.x!==x||entry.y!==y||entry.w!==w||entry.h!==h){
+    const ctx=surface(im);
+    ctx.drawImage(im,0,0);
+    const patch=ctx.getImageData(x,y,w,h);
+    entry={ctx,im,x,y,w,h,patch,clean:reuse?patch.data.slice():null};
+  }else entry.patch.data.set(entry.clean);
+  if(reuse){
+    pinSurfaces[pool.count++]=entry;
+    pool.bytes+=bytes;
+  }
+  const {ctx,patch}=entry;
   warp(patch.data,w,h,pin,x,y);ctx.putImageData(patch,x,y);
   return ctx.canvas;
 }
@@ -2120,14 +2158,16 @@ function draw() {
     else if (l.selection) mask = imageFor(l.selection);
   }
   if(!points.length)draftContext=null;
-  const ratio=mode==="Masking"?1:prefs.resolution/100;
+  const auto=prefs.resolution===0;
+  const ratio=mode==="Masking"?1:auto?(play?previewScales[previewLevel]:1):prefs.resolution/100;
+  const unit=auto||prefs.resolution===12.5||prefs.resolution===33?ratio:1;
   const w=Math.round($("primary").clientWidth*ratio),h=Math.round($("primary").clientHeight*ratio);
   if (view.width !== w) view.width = w;
   if (view.height !== h) view.height = h;
 
   const c = view.getContext("2d"),
-    s = Math.max(.0001, Math.min((w - 40) / p.w, (h - 40) / p.h)) * zoom;
-  matrix = [s, 0, 0, s, (w - p.w * s) / 2 + pan[0], (h - p.h * s) / 2 + pan[1]];
+    s = Math.max(.0001, Math.min((w - 40*unit) / p.w, (h - 40*unit) / p.h)) * zoom;
+  matrix = [s, 0, 0, s, (w - p.w * s) / 2 + pan[0]*unit, (h - p.h * s) / 2 + pan[1]*unit];
   const atTime = framePose(p, t);
   if (mode === "Rigging" && l && $("jointWarning")) textIfChanged($("jointWarning"),warning(p,l,t,atTime));
   const showAll = pinned && triple;
@@ -2135,6 +2175,7 @@ function draw() {
   const live = new Set([keyed?.mask,keyed?.maskSource,keyed?.src,l?.src,l?.selection,l?.maskSource,l?.mask,l?.original?.src]);
   const single = image=>[{image,src:l.src,m:atTime(l).m,alpha:1,dynamic:!!painting}];
   let list=[];
+  const pool={count:0,bytes:0};
   if(sourceOnly){
     if(im)list=single(im);
   }else{
@@ -2147,10 +2188,11 @@ function draw() {
       live.add(op.src);
       if(ghost&&op.layer!==l)op.alpha*=.2;
       op.dynamic=!!(op.layer===l&&painting&&strokeCanvas);
-      op.image=op.dynamic?strokeCanvas:pinnedImage(imageFor(op.src),op.pin);
+      op.image=op.dynamic?strokeCanvas:pinnedImage(imageFor(op.src),op.pin,pinned&&op.layer===l?null:pool);
       if(op.matte){live.add(op.matte.src);op.matte.image=imageFor(op.matte.src)}
     }
   }
+  pinSurfaces.length=pool.count;
   const reference=mode==="Character"&&characters.reference(p);
   if(reference)live.add(reference);
   if(mode==="Character")for(const a of p.characters||[])for(const part of a.parts)live.add(part.mask);

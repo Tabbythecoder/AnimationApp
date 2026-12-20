@@ -8,7 +8,7 @@ import { framePose, mul } from "./engine.js";
 // Drawing two half-covered antialiased pixels source-over would leave 25% paper.
 export function drawList(p,t,at=framePose(p,t),editing=null){
   const list=[];
-  let shutter;
+  let shutter,matteSources;
   for(let i=p.layers.length-1;i>=0;i--){
     const layer=p.layers[i];
     if(!layer.src&&!layer.comp)continue;
@@ -39,7 +39,11 @@ export function drawList(p,t,at=framePose(p,t),editing=null){
       below.src=layer.maskSource;continue;
     }
     const op={layer,src:frame?.src||layer.src,m,alpha,rows,plain,blend,pin:displacement(layer,t)};
-    const source=layer.matte&&p.layers.find(n=>n.id===layer.matte&&n.src);
+    if(layer.matte&&!matteSources){
+      matteSources=new Map();
+      for(const n of p.layers)if(n.src)matteSources.set(n.id,n);
+    }
+    const source=layer.matte&&matteSources.get(layer.matte);
     if(source)op.matte={src:maskFrame(source,t)?.src||source.src,m:at(source).m,invert:!!layer.invertMatte};
     if(layer.blur&&t>0){
       shutter??=[3,2,1].map(i=>framePose(p,Math.max(0,t-i*125/p.fps)));
