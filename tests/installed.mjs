@@ -57,6 +57,8 @@ try{
     if(await page('!!document.querySelector(".dropZone")'))break;
     await sleep(40);
   }
+  const encoders=await page('window.desktop.action("encoders")');
+  assert(encoders.includes("libx264")&&encoders.includes("libx265"));
   const result=await page("("+exercise.toString()+")()");
   const manifest=JSON.parse(fs.readFileSync(path.join(project,"scene.json")));
   const [part,base]=manifest.layers;
@@ -137,7 +139,10 @@ async function exercise(){
     for(let i=0;i<200;i++){if(fn())return;await pause(30)}
     throw Error(name+" "+document.body.innerText.slice(0,200));
   };
-  let saved=false;
+  let saved=false,finished=false;
+  window.desktop.onExport(status=>{
+    if(status.done&&status.total>0&&status.frame===status.total)finished=true;
+  });
   window.alert=msg=>{if(String(msg).startsWith("Saved "))saved=true;else throw Error(msg)};
   const click=async(s,label)=>{
     const b=[...document.querySelectorAll(s+" button")].find(b=>b.textContent.trim()===label||b.dataset.name===label);
@@ -180,6 +185,6 @@ async function exercise(){
   await el(".recent button").onclick({});
   await until(()=>document.querySelectorAll("#left .layer").length===2,"reopen");
   await click("#menus","Export");await click("#popup","Render MP4");
-  if(!saved)throw Error("Render did not finish");
+  if(!saved||!finished)throw Error("Render did not finish");
   return "Home → import → mask → rig → timeline → save → reopen → MP4";
 }

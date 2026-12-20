@@ -4,6 +4,11 @@ import {lessons,practiceCanvas} from "./lessons.js";
 import {icon} from "./icons.js";
 
 const vi={
+  "Work Area MP4":"Xuất MP4 vùng làm việc","Mask workers":"Luồng xử lý mặt nạ",
+  "Performance overlay":"Hiện hiệu năng","RAM preview (MiB)":"Bộ nhớ xem trước (MiB)",
+  "Render queue":"Hàng đợi xuất","Rendering":"Đang xuất","Queued":"Đang chờ",
+  "Encoding preset":"Chế độ mã hóa","Check encoders":"Kiểm tra bộ mã hóa",
+  "Graphics status":"Trạng thái đồ họa","Encoder":"Bộ mã hóa",
   "Quick access":"Truy cập nhanh","Continue last project":"Tiếp tục dự án","Pinned projects":"Dự án đã ghim","Project templates":"Mẫu dự án",
   "Keyboard shortcuts":"Phím tắt","Practice project":"Dự án thực hành","Export settings":"Cài đặt xuất","Reduce motion":"Giảm chuyển động",
   "Project template":"Mẫu dự án","Custom":"Tùy chỉnh","Save location":"Vị trí lưu","Browse":"Chọn thư mục","Choose on Create":"Chọn khi tạo",
@@ -87,7 +92,7 @@ export function createHome(api){
         if(k==="language")show(tab);
         else if(["autosave","limit","resolution"].includes(k))updateSystem();
       });
-      if(k==="resolution")el.options[0].textContent=tr("Auto");
+      if(k==="resolution"||k==="maskWorkers")el.options[0].textContent=tr("Auto");
       if(min!=null){el.min=min;el.max=max}
     }
     function path(k,label){
@@ -109,6 +114,13 @@ export function createHome(api){
     setting("limit","Preview FPS",[60,48,30,24,15]);setting("texture","Texture cache");
     setting("memory","Undo cache (MiB)",[32,64,128,256,512]);
     setting("gpu","WebGL 2 preview");
+    setting("maskWorkers","Mask workers",[0,1,2]);
+    setting("monitor","Performance overlay");
+    setting("frameCache","RAM preview (MiB)",[0,64,128,256,512,1024]);
+    if(native)btn(group,"Graphics status",async()=>{
+      const status=await window.desktop.action("graphics");
+      alert(["gpu_compositing","webgl2","canvas","video_encode"].map(k=>k+" · "+(status[k]||"—")).join("\n"));
+    });
     btn(group,"Clear cache",e=>{api.clear();e.target.textContent="✓ "+tr("Clear cache")});
     title("Editing");setting("snap","Edge snapping");setting("timelineSnap","Timeline snapping");
     setting("radius","Snap distance",null,1,40);setting("sensitivity","Sensitivity",null,0,100);
@@ -116,7 +128,26 @@ export function createHome(api){
     btn(group,"Shortcuts",api.shortcuts);
     title("Export");setting("height","Height",[720,1080,1440,2160]);
     setting("fps","FPS",[24,25,30,48,50,60]);setting("codec","Codec",["H.264","H.265"]);
-    setting("quality","Quality (CRF)",null,0,40);path("output","Export folder");
+    setting("quality","Quality (CRF)",null,0,40);
+    if(native){
+      setting("exportPreset","Encoding preset",["Fast","Balanced","High Quality","Master"]);
+      const target=group;
+      const controls=add(group,"div");
+      function choices(names){
+        controls.replaceChildren();
+        input(controls,"Encoder",prefs.exportEncoder,["CPU",...names],v=>{
+          prefs.exportEncoder=v;applyPrefs(true);
+        });
+      }
+      choices(prefs.exportEncoder==="CPU"?[]:[prefs.exportEncoder]);
+      btn(target,"Check encoders",async()=>{
+        const all=await window.desktop.action("encoders");
+        if(!all.includes(prefs.exportEncoder)){prefs.exportEncoder="CPU";applyPrefs(true)}
+        choices(all.filter(name=>!name.startsWith("libx")));
+        alert(all.join(" · ")||"—");
+      });
+    }
+    path("output","Export folder");
   }
   const templates=[
     ["Motion Manga",1080,1080,"1:1"],

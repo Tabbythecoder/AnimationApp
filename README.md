@@ -12,6 +12,8 @@ Khi xuất, ứng dụng giữ lại các vùng ảnh vừa dùng để giảm s
 
 [Xem kết quả đo và giới hạn](docs/PERFORMANCE_RESULTS.md) · [Các cải tiến tiếp theo](docs/PERFORMANCE_ROADMAP.md)
 
+Trên desktop, dùng **Export → Work Area MP4** để xuất riêng đoạn đang chỉnh. Bạn có thể tiếp tục chỉnh sửa trong lúc xuất, theo dõi tiến độ hoặc hủy tác vụ. Xem [cách chọn encoder và giới hạn RAM](docs/guide.md#hiệu-năng-và-xuất-video).
+
 ## Tải ứng dụng
 
 [Mở GitHub Releases](https://github.com/Tabbythecoder/AnimationApp/releases) và chọn tệp cho máy của bạn. Bản desktop đang được thử nghiệm nội bộ. Nếu chưa thấy bản phát hành, bộ cài chưa sẵn sàng để tải.

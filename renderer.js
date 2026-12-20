@@ -1,3 +1,4 @@
+import {videoOptions} from "./video-encoding.js";
 import {ffmpeg} from "./media.js";
 import {warp} from "./deformation.js";
 import { spawn } from "node:child_process";
@@ -96,7 +97,8 @@ export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,r
   const [a,b,c,d,e,f]=inverse(m);
   const masks=clips?.map(c=>({...c,inv:inverse(c.m)}));
   const map=matte&&inverse(matte.m);
-  const {left,right,top,bottom}=clip(bounds,m,rows,W,H,s,dx,dy);
+  const rect=clip(bounds,m,rows,W,H,s,dx,dy);
+  const {left,right,top,bottom}=rect;
   for (let y = top; y < bottom; y++) {
     const v = (y + .5 - dy) / s;
     for (let x = left; x < right; x++) {
@@ -142,6 +144,7 @@ export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,r
       out[z + 2] = Math.round(blue + out[z + 2] * (1 - opacity));
     }
   }
+  return rect;
 }
 
 // Keep all geometry in source coordinates. Only the pixel buffer is local.
@@ -173,14 +176,16 @@ function deformed(im,pin){
 
 // Keep at most one composited background, plus decoded images in use by
 // the current scene and a bounded reserve for returning masks and sprites.
-export function* renderFrames(p, time, draft, read = decodeRaster, useCache = true) {
+export function* renderFrames(p, time, draft, read = decodeRaster, useCache = true, area = null) {
   const video = time === null;
   const h = video ? (draft ? 360 : p.height) : p.h;
   const w = video ? outputWidth(p,h) : p.w;
   if(w>16384||w*h>64000000)throw Error("Output too wide. Lower the export height.");
   const paper=p.background?Buffer.from(p.background.slice(1)+"ff","hex"):255;
   const s = Math.min(w/p.w,h/p.h), dx=(w-p.w*s)/2, dy=(h-p.h*s)/2;
-  const count = video ? Math.ceil(p.duration*p.fps/1000) : 1;
+  const [from,to]=area||[0,p.duration];
+  const count = video ? Math.ceil((to-from)*p.fps/1000) : 1;
+  const stamp=i=>from+(i*1000)/p.fps;
   const data = Buffer.alloc(w*h*4);
   let held=false;
   const images = new Map();
@@ -210,7 +215,7 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
     }
   }
   let saved = [], background;
-  let list = drawList(p,time ?? 0);
+  let list = drawList(p,time ?? from);
   function get(op) {
     if (!images.has(op.src)) {
       const im = read(Buffer.from(op.src.split(",")[1], "base64"));
@@ -218,19 +223,39 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
     }
     return images.get(op.src);
   }
+  // Output still contains the preceding frame. Restore only pixels painted
+  // above the saved prefix, then redraw the current foreground in full.
+  let damage=null;
+  function restore(){
+    if(!damage)return;
+    const {left,right,top,bottom}=damage;
+    if((right-left)*(bottom-top)>w*h/2)background.copy(data);
+    else for(let y=top;y<bottom;y++){
+      const start=4*(y*w+left);
+      background.copy(data,start,start,4*(y*w+right));
+    }
+  }
   function paint(target,op){
     let im=get(op);
     if(op.pin && im.bounds)im=deformed(im,op.pin);
     if(op.matte)op.matte.image=get(op.matte);
-    composite(target,w,h,s,dx,dy,im,op);
+    const rect=composite(target,w,h,s,dx,dy,im,op);
+    if(!rect||rect.left>=rect.right||rect.top>=rect.bottom)return;
+    if(!damage)damage=rect;
+    else{
+      damage.left=Math.min(damage.left,rect.left);
+      damage.right=Math.max(damage.right,rect.right);
+      damage.top=Math.min(damage.top,rect.top);
+      damage.bottom=Math.max(damage.bottom,rect.bottom);
+    }
   }
   for (let i=0;i<count;i++) {
-    const ms = time ?? (i*1000)/p.fps;
-    const next = i+1<count ? drawList(p,((i+1)*1000)/p.fps) : [];
+    const ms = time ?? stamp(i);
+    const next = i+1<count ? drawList(p,stamp(i+1)) : [];
     const repeated = useCache ? commonPrefix(list,next) : 0;
     const fade=fadeAt(p,ms);
     const reuseNext=useCache && i+1<count && repeated===list.length &&
-      repeated===next.length && fade===fadeAt(p,((i+1)*1000)/p.fps);
+      repeated===next.length && fade===fadeAt(p,stamp(i+1));
     if(held){
       // The previous output already includes the fade. Share it read-only.
       yield {data,w,h};
@@ -243,20 +268,23 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
     const reusable = saved.length && commonPrefix(saved,list)===saved.length;
     let start=0;
     if (reusable) {
-      background.copy(data);
+      restore();
       start=saved.length;
     } else {
       saved=[];
       data.fill(paper);
     }
+    damage=null;
     for(let j=start;j<list.length;j++){
       paint(data,list[j]);
       if(j+1===repeated){
         background??=Buffer.allocUnsafe(data.length);
         data.copy(background);
+        damage=null;
         saved=list.slice(0,repeated);
       }
     }
+    if(fade)damage={left:0,right:w,top:0,bottom:h};
     if(fade)for(let j=0;j<data.length;j+=4){
       data[j]*=1-fade;
       data[j+1]*=1-fade;
@@ -268,32 +296,64 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
   }
 }
 
-export async function encode(p, output, time, audio, draft) {
-  const frames=renderFrames(p,time,draft);
+export async function encode(p, output, time, audio, draft, options={}) {
+  const {signal,onProgress}=options;
+  signal?.throwIfAborted();
+  const area=options.workArea?p.workArea:null;
+  if(options.workArea&&!area)throw Error("Set a work area first");
+  const frames=renderFrames(p,time,draft,decodeRaster,true,area);
   if(time!==null)return writeFileSync(output,png(frames.next().value),{flag:"wx"});
   const h=draft?360:p.height, w=outputWidth(p,h);
   const args=["-v","error","-n","-filter_threads","2","-threads","2",
     "-f","rawvideo","-pix_fmt","rgba","-s",w+"x"+h,"-r",String(p.fps),"-i","pipe:0"];
+  if(audio&&area)args.push("-ss",String(area[0]/1000));
   if(audio)args.push("-i",audio,"-map","0:v","-map","1:a","-af","volume="+(p.audio?.volume??1)+",apad","-shortest","-c:a","aac");
-  // Bound x264 frame buffers on many-core machines without changing CRF.
-  const hevc=p.codec==="H.265";
-  args.push("-c:v",hevc?"libx265":"libx264","-threads","4",...(hevc?["-x265-params","pools=2","-tag:v","hvc1"]:["-x264-params","sync-lookahead=0"]),"-preset","veryfast","-crf",String(p.quality??16),"-pix_fmt","yuv420p","-movflags","+faststart",output);
-  const proc=spawn(ffmpeg(),args,{windowsHide:true,stdio:["pipe","ignore","inherit"]});
+  const encoder=options.encoder||(p.codec==="H.265"?"libx265":"libx264");
+  const settings=videoOptions(encoder,p.quality??16,options.preset);
+  if(encoder.endsWith("_vaapi"))args.unshift(...settings.splice(0,2));
+  args.push(...settings,"-movflags","+faststart",output);
+  const total=Math.ceil((area?area[1]-area[0]:p.duration)*p.fps/1000);
+  if(audio)args.splice(-1,0,"-t",String(total/p.fps));
+  const start=performance.now();
+  let frame=0,renderMs=0,pipeMs=0,last=-Infinity,diagnostics="";
+  const proc=spawn(ffmpeg(),args,{windowsHide:true,stdio:["pipe","ignore","pipe"]});
+  proc.stderr.on("data",chunk=>diagnostics=(diagnostics+chunk).slice(-1024));
+  const cancel=()=>proc.kill();
+  signal?.addEventListener("abort",cancel,{once:true});
   let failure;
   const done=new Promise(resolve=>{
     proc.stdin.on("error",err=>failure??=err);
     proc.on("error",err=>failure??=err);
     proc.on("close",resolve);
   });
+  function report(done){
+    const elapsed=performance.now()-start;
+    if(onProgress&&(done||elapsed-last>=200)){
+      last=elapsed;
+      onProgress({frame,total,elapsed,renderMs,pipeMs,encoder,w,h,done});
+    }
+  }
   try {
-    for (const {data} of frames) {
+    while(frame<total){
+      signal?.throwIfAborted();
       if(failure)throw failure;
+      const before=performance.now();
+      const {data}=frames.next().value;
+      const ready=performance.now();
+      renderMs+=ready-before;
       await new Promise((resolve,reject)=>proc.stdin.write(data,e=>e?reject(e):resolve()));
+      pipeMs+=performance.now()-ready;
+      frame++;
+      report(false);
     }
   } finally {
     proc.stdin.end();
     const code=await done;
+    signal?.removeEventListener("abort",cancel);
+    signal?.throwIfAborted();
+    if(code!==0&&diagnostics)throw Error(encoder+" · "+diagnostics.trim());
     if(failure)throw failure;
     if(code!==0)throw Error("FFmpeg failed ("+code+")");
   }
+  report(true);
 }

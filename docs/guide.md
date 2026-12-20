@@ -193,3 +193,11 @@ Chạy `./build-web.sh` sau khi sửa giao diện. Có thể build bằng Node k
 ## Character Workspace
 
 Xem [tách và duyệt nhiều vùng, gắn khớp và điều khiển bằng Live](character.md).
+
+## Hiệu năng và xuất video
+
+**Settings → Performance** có **Mask workers** từ một đến hai luồng. Auto dựa trên số luồng trình duyệt báo. **RAM preview (MiB)** mặc định bằng 0 để tắt. Bật nếu bạn thường tua lại cùng cảnh. **Clear cache** giải phóng khung đã giữ. **Performance overlay** hiển thị số lượt vẽ mỗi giây, p95 thời gian gọi vẽ, lệnh vẽ và bộ nhớ cache ước tính. Phần WebGL chỉ thuộc khung xem layer.
+
+Trên desktop, **Settings → Export → Check encoders** chạy thử FFmpeg cục bộ. CPU dùng Codec và Quality (CRF). Nếu chọn tên encoder cụ thể, tên đó quyết định codec và tham số chất lượng riêng. Khi gặp lỗi phần cứng, có thể chọn chạy lại bằng CPU. Fast ưu tiên tốc độ. Balanced giữ mặc định. High Quality dùng preset chậm hơn trên CPU. Master với CPU H.264 dùng CRF 0 và YUV 4:4:4, có thể không tương thích với một số trình phát. Chuyển đổi RGBA sang YUV có thể thay đổi màu. Master với codec khác dùng cấu hình High Quality.
+
+**Export → Work Area MP4** xuất từ đầu vùng làm việc tới trước mốc kết thúc. Mỗi lượt xuất dùng bản chụp tại lúc yêu cầu. Bạn có thể tiếp tục sửa và xếp thêm ba video vào hàng chờ. Bấm Cancel để hủy. Ứng dụng giữ tệp đích cũ cho tới khi mã hóa thành công. Chờ hoàn tất hoặc hủy hàng đợi trước khi thoát.

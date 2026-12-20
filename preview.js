@@ -56,6 +56,7 @@ function pipeline(gl) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   const uniform = name => gl.getUniformLocation(program, name);
   const textures=[];
+  let uploads=0,draws=0;
   function texture(name, unit) {
     const object=gl.createTexture();
     textures.push(object);
@@ -83,6 +84,7 @@ function pipeline(gl) {
         nearest=exact;
       }
       if(last!==image||dirty){
+        uploads++;
         if(width===image.width&&height===image.height)
           gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image);
         else
@@ -94,6 +96,7 @@ function pipeline(gl) {
   const source = texture("source", 0), selection = texture("selection", 1);
   const rect = uniform("rect"), masked = uniform("masked"), matte = uniform("matte"), inverseMask=uniform("removed");
   return {
+    stats:()=>({uploads,draws}),
     draw(image,x,y,w,h,mask,showMask,liveImage,liveMask,removed) {
       const canvas=gl.canvas;
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -107,6 +110,7 @@ function pipeline(gl) {
       gl.uniform4f(rect, x / canvas.width, y / canvas.height, w / canvas.width, h / canvas.height);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      draws++;
     },
     dispose(){
       for(const texture of textures)gl.deleteTexture(texture);
@@ -140,6 +144,7 @@ export function previewRenderer(canvas,redraw,useGPU=true) {
       gpu.draw(image,...args);
     }
   };
+  draw.stats=()=>gpu?.stats();
   draw.dispose=()=>{
     canvas.removeEventListener("webglcontextlost",lost);
     canvas.removeEventListener("webglcontextrestored",restore);

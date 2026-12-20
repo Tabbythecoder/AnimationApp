@@ -58,6 +58,7 @@ export async function library(op,data={}){
 export const prefs={
   reduceMotion:false,collapsed:false,projectView:"Grid",pins:[],lastId:"",
   theme:"Graphite",language:"English",dir:"",autosave:15,resolution:100,limit:60,texture:true,memory:128,
+  maskWorkers:0,monitor:false,frameCache:0,exportPreset:"Balanced",exportEncoder:"CPU",
   gpu:true,snap:false,radius:7,sensitivity:50,tool:"Polygon",ease:"ease-both",fps:30,height:1080,codec:"H.264",quality:16,output:"",timelineSnap:true
 };
 try{Object.assign(prefs,JSON.parse(localStorage.getItem("studio.settings")||"{}"))}catch{}

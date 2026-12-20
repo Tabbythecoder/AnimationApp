@@ -2,6 +2,12 @@
 
 ## Chưa phát hành
 
+### [Xuất video và xem trước · #11](https://github.com/Tabbythecoder/AnimationApp/issues/11)
+
+- Xuất nền có hàng đợi, tiến độ, hủy, Work Area và kiểm tra bộ mã hóa thực tế.
+- Sửa thời lượng AAC khi xuất đoạn ngắn, khôi phục vùng nền thay đổi và tra nhanh key mask.
+- Thêm cache RAM tùy chọn, thông số hiệu năng và xử lý mặt nạ song song.
+
 ### [Hiệu năng cảnh nhiều lớp · #9](https://github.com/Tabbythecoder/AnimationApp/issues/9)
 
 - Thêm Auto, 33% và 12,5% cho độ phân giải xem trước. Khi dùng Auto, dừng phát sẽ khôi phục độ phân giải đầy đủ.
