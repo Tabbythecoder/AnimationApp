@@ -201,3 +201,9 @@ Xem [tách và duyệt nhiều vùng, gắn khớp và điều khiển bằng Li
 Trên desktop, **Settings → Export → Check encoders** chạy thử FFmpeg cục bộ. CPU dùng Codec và Quality (CRF). Nếu chọn tên encoder cụ thể, tên đó quyết định codec và tham số chất lượng riêng. Khi gặp lỗi phần cứng, có thể chọn chạy lại bằng CPU. Fast ưu tiên tốc độ. Balanced giữ mặc định. High Quality dùng preset chậm hơn trên CPU. Master với CPU H.264 dùng CRF 0 và YUV 4:4:4, có thể không tương thích với một số trình phát. Chuyển đổi RGBA sang YUV có thể thay đổi màu. Master với codec khác dùng cấu hình High Quality.
 
 **Export → Work Area MP4** xuất từ đầu vùng làm việc tới trước mốc kết thúc. Mỗi lượt xuất dùng bản chụp tại lúc yêu cầu. Bạn có thể tiếp tục sửa và xếp thêm ba video vào hàng chờ. Bấm Cancel để hủy. Ứng dụng giữ tệp đích cũ cho tới khi mã hóa thành công. Chờ hoàn tất hoặc hủy hàng đợi trước khi thoát.
+
+### Dựng trước đoạn cần xem
+
+Bật **RAM preview** trong Settings, chuyển sang **Animation**, hiển thị tất cả lớp và dừng phát. Chọn **Animation → Cache Work Area** để dựng trước vùng làm việc hoặc **Cache selected keys** để dùng khoảng giữa key đầu và cuối đã chọn. Thanh xanh phía trên timeline đánh dấu thời điểm có khung trong RAM. Phần xám chưa có dữ liệu.
+
+Việc dựng trước bắt đầu lại với cache trống và dừng khi chạm ngân sách hoặc 256 khung. Kéo playhead, đổi cảnh hoặc bắt đầu phát để ngắt. Chọn **Clear RAM preview** để giải phóng. Khung có pin, matte, composition lồng hoặc nguồn chưa giải mã sẽ được dựng bình thường lúc xem. Việc xuất video dùng renderer riêng.

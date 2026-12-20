@@ -2,6 +2,8 @@
 
 ## Chưa phát hành
 
+- Dựng trước vùng làm việc hoặc đoạn giữa các key đã chọn, xem trạng thái cache RAM trên timeline (#13).
+
 ### [Xuất video và xem trước · #11](https://github.com/Tabbythecoder/AnimationApp/issues/11)
 
 - Xuất nền có hàng đợi, tiến độ, hủy, Work Area và kiểm tra bộ mã hóa thực tế.

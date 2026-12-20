@@ -55,8 +55,8 @@ export function createStage(){
     return ids.get(image);
   }
   let bytes=0,hits=0,misses=0;
-  function evict(limit){
-    while(frames.size && (bytes>limit||frames.size>256)){
+  function evict(limit,reserve=false){
+    while(frames.size && (bytes>limit||reserve&&frames.size>=256)){
       const key=frames.keys().next().value;
       const old=frames.get(key);
       bytes-=old.size;
@@ -64,7 +64,7 @@ export function createStage(){
       frames.delete(key);
     }
   }
-  function composite(c,p,matrix,list,paper,fade,cacheMiB=0){
+  function composite(c,p,matrix,list,paper,fade,cacheMiB=0,time=null){
     const {width:w,height:h}=c.canvas;
     const next=[w,h,p.w,p.h,...matrix,paper,p.background];
     function buffer(){
@@ -88,7 +88,7 @@ export function createStage(){
       // Store compact image IDs, never layer objects or decoded source images.
       signature=list.map(({image,blend,alpha,m,rows})=>({image:imageId(image),blend,alpha,m,rows}));
       const top=signature.at(-1);
-      key=[list.length,fade,top.alpha,...top.m].join("/");
+      key=time==null?[list.length,fade,top.alpha,...top.m].join("/"):"t"+time;
       const old=frames.get(key);
       if(old && old.fade===fade && old.list.length===list.length &&
           commonPrefix(old.list,signature)===list.length){
@@ -120,11 +120,11 @@ export function createStage(){
     if(key){
       const old=frames.get(key);
       if(old){bytes-=old.size;frames.delete(key)}
-      evict(limit-size);
+      evict(limit-size,true);
       const target=old?.target||surface(c.canvas);
       target.clearRect(0,0,w,h);
       target.drawImage(c.canvas,0,0);
-      frames.set(key,{target,canvas:target.canvas,size,list:signature,fade});
+      frames.set(key,{target,canvas:target.canvas,size,list:signature,fade,time});
       bytes+=size;
     }
     previous=list;
@@ -143,5 +143,7 @@ export function createStage(){
     tint.restore();
     c.save();c.globalAlpha=alpha;c.drawImage(tint.canvas,0,0);c.restore();
   }
-  return {composite,overlay,stats:()=>({hits,misses,bytes}),clear(){evict(0);hits=misses=0;base=matte=tint=frame=null;previous=[];cached=[]}};
+  return {composite,overlay,has:t=>frames.has("t"+t),
+    times:()=>Array.from(frames.values(),v=>v.time).filter(Number.isFinite),
+    stats:()=>({hits,misses,bytes}),clear(){evict(0);hits=misses=0;base=matte=tint=frame=null;previous=[];cached=[]}};
 }
