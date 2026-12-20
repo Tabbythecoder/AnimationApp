@@ -92,18 +92,48 @@ function blendChannel(mode,base,fg,alpha){
 function outputWidth(p,h){
   return p.fitOutput?Math.max(2,2*Math.round(h*p.w/p.h/2)):h*16/9;
 }
+
+// An affine coordinate reaches its extrema at the corners. Use the same
+// pixel centres and half-open edges as the sampler, even for a rotated clip.
+function classifyClips(clips,{left,right,top,bottom},s,dx,dy){
+  const u0=(left+.5-dx)/s, u1=(right-.5-dx)/s;
+  const v0=(top+.5-dy)/s, v1=(bottom-.5-dy)/s;
+  const partial=[];
+  for(const {m,w,h} of clips){
+    const inv=inverse(m);
+    const [a,b,c,d,e,f]=inv;
+    const minX=a*(a<0?u1:u0)+c*(c<0?v1:v0)+e;
+    const maxX=a*(a<0?u0:u1)+c*(c<0?v0:v1)+e;
+    const minY=b*(b<0?u1:u0)+d*(d<0?v1:v0)+f;
+    const maxY=b*(b<0?u0:u1)+d*(d<0?v0:v1)+f;
+    if(maxX<0||maxY<0||minX>=w||minY>=h)return null;
+    if(minX<0||minY<0||maxX>=w||maxY>=h)partial.push({inv,w,h});
+  }
+  return partial;
+}
+
+function outsideClip(masks,u,v){
+  for(const {inv,w,h} of masks){
+    const x=inv[0]*u+inv[2]*v+inv[4], y=inv[1]*u+inv[3]*v+inv[5];
+    if(x<0||y<0||x>=w||y>=h)return true;
+  }
+  return false;
+}
+
 export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,rows,blend,matte,clips}){
   if(!bounds || !alpha)return;
   const [a,b,c,d,e,f]=inverse(m);
-  const masks=clips?.map(c=>({...c,inv:inverse(c.m)}));
   const map=matte&&inverse(matte.m);
   const rect=clip(bounds,m,rows,W,H,s,dx,dy);
   const {left,right,top,bottom}=rect;
+  if(left>=right||top>=bottom)return;
+  const masks=clips&&classifyClips(clips,rect,s,dx,dy);
+  if(masks===null)return;
   for (let y = top; y < bottom; y++) {
     const v = (y + .5 - dy) / s;
     for (let x = left; x < right; x++) {
       const u = (x + .5 - dx) / s;
-      if(masks?.some(({inv,w,h})=>{const [x,y]=point(inv,u,v);return x<0||y<0||x>=w||y>=h}))continue;
+      if(masks?.length&&outsideClip(masks,u,v))continue;
       let strength=alpha;
       if(matte){
         const [px,py]=point(map,u,v),im=matte.image;

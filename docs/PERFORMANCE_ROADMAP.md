@@ -1,5 +1,7 @@
 # Lộ trình hiệu năng
 
+Đã giảm kiểm tra clip thừa trong bộ ghép CPU (#15). Cần đo tiếp cảnh nhiều lớp cắt qua cùng một cạnh và thời gian hiển thị thật của Electron. Xem [số đo](PERFORMANCE_RESULTS.md).
+
 ## P0 còn lại
 
 1. Đo playback và scrub trên Electron với 50, 100, 200, 500, 1000 lớp. Tách thời gian tính pose, vẽ, UI, chờ hiển thị và GC. Ghi p95, p99, khung rơi, RAM và backend thực.

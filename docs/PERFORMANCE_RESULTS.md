@@ -1,5 +1,19 @@
 # Kết quả P0 trên Linux x64
 
+## Ghép composition trên CPU · #15
+
+So với 42f2df8, Node 26.13.1, ba tiến trình riêng mỗi phía trên cùng máy. Chạy `node tests/perf/clip.mjs` (60 khung 1080p, 500 lớp bán trong suốt, hai clip) và các ca A, D, F, G với script matrix.mjs của #14 tại 2ca0479, trỏ import vào từng bản. Trung vị của ba lượt, bỏ khung đầu khi tính phân vị. A và D có 29 mẫu warm, p99 là mẫu lớn nhất.
+
+| Ca | Khung đầu ms | p50 ms | p95 ms | p99 ms | Peak RSS Node MiB |
+|---|---:|---:|---:|---:|---:|
+| Clip lồng | 137,29 → 51,64 | 100,73 → 41,75 | 103,77 → 42,20 | 104,78 → 43,15 | 94,8 → 81,5 |
+| D · 500 lớp, camera, blur | 3825 → 3765 | 29,93 → 19,64 | 31,13 → 22,75 | 46,58 → 29,08 | 288,3 → 285,2 |
+| A · 50 lớp xoay | 426 → 411 | 2,51 → 2,46 | 2,80 → 2,80 | 2,91 → 3,15 | 168,0 → 166,4 |
+
+SHA-256 RGBA bằng nhau theo từng ca. F và G không dùng clip, dùng để rà hồi quy. FFprobe xác nhận F đủ 300 khung và AAC 10 s, G đủ 900 khung 30 s. F mất 1960 → 1905 ms, RSS 183,5 → 193,1 MiB. G mất 4608 → 4679 ms, trong đó chờ pipe 3806 → 3923 ms, RSS 189,1 → 179,7 MiB. Chưa giải quyết thời gian chờ FFmpeg (#11). Số đo CPU không thể hiện FPS trình chiếu.
+
+## Mốc P0 ban đầu
+
 Core i5-12450HX, Node 26.13.1, cùng máy và cùng dữ liệu trước và sau. Trung vị của ba tiến trình độc lập mỗi phiên bản. Cold là khung đầu khi cache ứng dụng trống, warm là các khung sau. Không xóa cache đĩa của hệ điều hành.
 
 | Chỉ số | Trước | Sau |

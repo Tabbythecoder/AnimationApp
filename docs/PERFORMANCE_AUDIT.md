@@ -1,5 +1,11 @@
 # Kiểm tra hiệu năng đợt P0
 
+## Clip khi xuất CPU · #15
+
+Trong renderer.js, mỗi mẫu từng gọi Array.some và tạo tọa độ tạm cho từng khung cắt của composition. Phép biến đổi affine cho phép xét các giá trị cực trị của tâm pixel trên hình chữ nhật ứng viên, kể cả khi xoay. Nếu toàn bộ nằm ngoài một cạnh, bỏ lớp. Nếu nằm trong, bỏ kiểm tra cạnh của khung đó. Các khung giao một phần vẫn được kiểm tra ở từng tâm pixel, giữ cạnh phải và dưới mở. Không thay đổi quy tắc lấy mẫu màu hoặc cache.
+
+tests/quality.mjs đối chiếu 90 ca với phép cắt từng pixel độc lập, gồm mesh, blend, clip xoay lồng nhau, dịch nửa điểm và độ phân giải khác. tests/perf/clip.mjs tách riêng bước ghép CPU.
+
 Mốc gốc là bddd231, Linux x64, phiên bản 0.7.0-preview.1. Phạm vi đã đo gồm dựng ảnh CPU, xuất MP4 và vẽ Canvas 2D có Puppet Pin.
 
 ## Đường đi của khung hình

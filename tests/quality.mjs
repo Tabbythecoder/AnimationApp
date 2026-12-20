@@ -118,6 +118,40 @@ test("Cached frames match full redraws across motion, scene cuts and fades",()=>
   assert.ok(reference.next().done);
 });
 
+test("Nested clip rejection matches per-pixel sampling, including half-open edges",()=>{
+  const W=43,H=31,w=21,h=17,rand=random(1501);
+  const image={w,h,data:Buffer.alloc(w*h*4,Buffer.from([110,31,28,195])),
+    bounds:{x:0,y:0,width:w,height:h}};
+  const transform=()=>{
+    const a=rand(6.28),c=Math.cos(a),s=Math.sin(a);
+    return [c,s,-s,c,rand(30),rand(20)];
+  };
+  for(let i=0;i<90;i++){
+    const s=i%2?1:.625,dx=i%2?0:1.25,dy=i%2?0:-2;
+    const op={m:i<6?[1,0,0,1,0,0]:transform(),alpha:.8,blend:"multiply"};
+    if(i%3===0)op.rows=[[0,0],[-3,h]];
+    const clips=[
+      {m:[1,0,0,1,-25,-25],w:120,h:120},
+      {m:i<6?[1,0,0,1,[80,.5,-10,-14.5,0,9.5][i],.5]:transform(),w:14,h:13}
+    ];
+    if(i>5)clips.push({m:transform(),w:26,h:23});
+    const actual=Buffer.alloc(W*H*4,212),expected=Buffer.from(actual);
+    composite(actual,W,H,s,dx,dy,image,{...op,clips});
+    composite(expected,W,H,s,dx,dy,image,op);
+    for(const clip of clips){
+      const inv=inverse(clip.m);
+      for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+        const [u,v]=point(inv,(x+.5-dx)/s,(y+.5-dy)/s);
+        if(u<0||v<0||u>=clip.w||v>=clip.h){
+          const offset=4*(y*W+x);
+          expected.fill(212,offset,offset+4);
+        }
+      }
+    }
+    assert.ok(actual.equals(expected),"clip case "+i);
+  }
+});
+
 test("Sparse export matches full buffers for shared rasters, cropped mattes, mesh and pins",async()=>{
   const {warp}=await import("../deformation.js");
   const p=project(80,60);
