@@ -1,5 +1,13 @@
 # AnimationApp · Bản lưu tiến độ 0.7.0-preview.1
 
+## Bàn giao tối ưu · chuẩn bị v1.5.0
+
+- PR #10 và #12 đã merge vào main, mốc 42f2df8. PR #14 trên nhánh perf/13-preview-range chứa commit 31f1d69 cho Issue #13. Kiểm tra CI và chờ duyệt PR #14 trước khi merge. Chưa phát hành v1.5.0.
+- PR #14 thêm dựng trước Work Area, đoạn giữa các key đã chọn, thanh cache và tests/perf/matrix.mjs. Bật RAM preview trong Settings, tạm dừng ở Animation rồi dùng Cache Work Area. Tối đa 256 khung theo ngân sách. Bỏ qua pin, matte, composition lồng và nguồn chưa giải mã khi dựng trước.
+- Đã chạy ./build-web.sh, npm test, Zen headless frames, home, tools, pins, many, đóng gói Linux, tests/package.sh, checksum, Electron X11 và Wayland. Dùng lại FFmpeg đã biên dịch. 42 lượt đo A–G so sánh hai mốc 39ebe57 và 7f07502, không phải số đo tăng tốc của PR #14.
+- Tiếp tục theo [bảng 16 phase](docs/PERFORMANCE_ROADMAP.md) và [kết quả](docs/PERFORMANCE_RESULTS.md). Ưu tiên Issue #11 về thời gian chờ FFmpeg và RAM, kiểm tra GPU thật, scrub thích ứng, cache lớp động, so sánh thời gian F/G và Windows thực. Cảnh 500 lớp còn p99 gần 50 ms. Chưa đủ điều kiện xác nhận toàn bộ 16 phase. Khi sẵn sàng làm PR SemVer và thực hiện quy trình phát hành trong CONTRIBUTING.md.
+
+
 Đây là bản thử, chưa đạt toàn bộ tiêu chí nghiệm thu. Dùng `./start` hoặc mở `browser.html` để chỉnh, sau đó dùng `./manga render scene.json phim.mp4` để xuất. Xem README để biết các yêu cầu chạy. Không cài Python, CUDA hay tải model trong đợt này.
 
 ## Đợt Home và Workspace 0.7
