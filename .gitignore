@@ -44,3 +44,24 @@ coverage/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local handoffs, personal scripts, artwork and audio
+/TOIUU.MD
+/BANGIAO.MD
+/improve.mjs
+/masterprompt.md
+*.zip
+*.tar.xz
+*.7z
+*.mp3
+*.flac
+*.wav
+*.m4a
+*.aiff
+*.kra
+*.clip
+*.psb
+*.pt
+*.pth
+*.gguf
+/BAN-GIAO.md

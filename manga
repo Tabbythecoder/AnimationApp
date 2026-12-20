@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-import { readProject, writeProject, isPortable } from "./project-files.js";
-import { inspect, traceRegion, checkPath, align, propose, flatten } from "./outline.js";
-import { soundtrack } from "./sound.js";
-import { syncBeats } from "./rhythm.js";
-import { fromParts, decompose } from "./bridge.js";
-import { suggestion, warning, checkLocks } from "./rigging.js";
-import { externalMask } from "./pixels.js";
-import { copyState } from "./raster-data.js";
+import { readProject, writeProject, isPortable } from "./src/project-files.js";
+import { inspect, traceRegion, checkPath, align, propose, flatten } from "./src/outline.js";
+import { soundtrack } from "./src/sound.js";
+import { syncBeats } from "./src/rhythm.js";
+import { fromParts, decompose } from "./src/bridge.js";
+import { suggestion, warning, checkLocks } from "./src/rigging.js";
+import { externalMask } from "./src/pixels.js";
+import { copyState } from "./src/raster-data.js";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -21,13 +21,13 @@ import {
   point,
   preset,
   validate,
-} from "./engine.js";
-import { add, raster, render, save } from "./backend.js";
+} from "./src/engine.js";
+import { add, raster, render, save } from "./src/backend.js";
 const [cmd, file, ...args] = process.argv.slice(2);
 const [index, a, b, c, d] = args;
 async function run() {
   if (cmd === "live")
-    return (await import("./live-client.js")).live(process.argv.slice(3));
+    return (await import("./src/live-client.js")).live(process.argv.slice(3));
   if (!file || cmd === "help")
     return console.log(`manga COMMAND PROJECT [ARGS]
 live help    Control the running app

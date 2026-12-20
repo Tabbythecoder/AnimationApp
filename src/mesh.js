@@ -1,4 +1,4 @@
-import { interpolateTrack } from "./upstream/stretchystudio/src/renderer/animationEngine.js";
+import { interpolateTrack } from "../upstream/stretchystudio/src/renderer/animationEngine.js";
 // Displacement is linear in bend. Interpolate once, then apply the quadratic
 // strip profile instead of materialising a lattice for every key every frame.
 export function meshRows(l,t) {

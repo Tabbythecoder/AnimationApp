@@ -1,16 +1,17 @@
 ---
-name: Báo lỗi
-about: Mô tả lỗi có thể tái hiện
+name: Bug report
+about: Report a reproducible problem in the editor or installer
 labels: bug
 ---
 
-## Môi trường
-Phiên bản, hệ điều hành, độ phân giải và backend.
+## Environment
+Include the app version, operating system, display size and rendering backend.
 
-## Cách tái hiện
+## Steps to reproduce
 1.
 
-## Kết quả thực tế và mong đợi
+## Expected and actual results
 
-## Ảnh hưởng
-Dùng dữ liệu mẫu. Loại thông tin cá nhân khỏi log và ảnh chụp.
+## Impact and workaround
+
+Use practice artwork. Remove personal details from screenshots and logs.

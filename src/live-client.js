@@ -172,7 +172,7 @@ Project commands use the same arguments as ./manga help, omitting PROJECT.`);
     if (args.length===timeAt[cmd]) args.push(String(time));
     const child = spawnSync(
       process.execPath,
-      [path.join(import.meta.dirname, "manga"), cmd, file, ...args],
+      [path.join(import.meta.dirname, "..", "manga"), cmd, file, ...args],
       { stdio: "inherit" },
     );
     if (child.status !== 0) throw Error("Project command failed");

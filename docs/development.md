@@ -1,6 +1,6 @@
-# Phát triển AnimationApp
+# Run AnimationApp from source
 
-Dùng Git, Node.js 22.16+, npm và FFmpeg có libx264. Cần quyền đọc kho riêng tư.
+Install Git, Node.js 22.16 or later, npm and FFmpeg with libx264. The initial setup downloads dependencies. Editing works offline.
 
 ```sh
 git clone https://github.com/Tabbythecoder/AnimationApp.git
@@ -11,8 +11,33 @@ node node_modules/electron/install.js
 npm start
 ```
 
-## Đóng gói thử nghiệm
+## Source layout
 
-Trên Linux cần GCC/G++, make, CMake, NASM, pkg-config, curl, tar, dpkg bsdtar và desktop-file-utils. Chạy `bash package.sh` để dựng FFmpeg, AppImage, DEB và gói Arch nếu có makepkg. Kiểm tra bằng `bash tests/package.sh`. Chạy `node tests/installed.mjs dist/production/linux-unpacked/animationapp x11` trong phiên đồ họa. Thay x11 bằng wayland để thử Wayland.
+| Path | Purpose |
+| --- | --- |
+| `src/` | Editor, project model, renderer, media and worker modules |
+| `main.cjs`, `preload.cjs` | Electron entry point and desktop bridge |
+| `manga` | Command-line tools and Live client entry point |
+| `tests/` | Regression tests, desktop checks and benchmarks |
+| `packaging/` | Platform builds, media sources and installer checks |
+| `upstream/` | Pinned dependencies. See-through is optional. |
 
-Với Windows, dùng MinGW-w64 POSIX trên Linux để chạy `bash packaging/media.sh win32`. Chuyển thư mục build/media-win32 sang cùng vị trí trên Windows, chạy `npm run build` để tạo NSIS. Chỉ chạy `packaging/windows.ps1` trong GitHub Actions vì bài thử tự cài và gỡ ứng dụng.
+On Linux run `./build-web.sh` to generate `browser.html` and `web-bundle.js`. The script falls back to the Node bundler when esbuild is unavailable. Run `npm test` after building.
+
+## Linux packages
+
+Install GCC, G++, make, CMake, NASM, pkg-config, curl, tar, dpkg, bsdtar and desktop-file-utils. Install makepkg for the Arch package. The build prepares FFmpeg and writes packages under `dist/production/`.
+
+```sh
+bash package.sh
+bash tests/package.sh
+node tests/installed.mjs dist/production/linux-unpacked/animationapp x11
+```
+
+Use `wayland` as the last argument in a Wayland session. The installed editor check uses an isolated profile.
+
+## Windows installer
+
+On Linux with MinGW-w64 POSIX, run `bash packaging/media.sh win32`. Copy `build/media-win32` into the same location in the Windows checkout. Run `npm run build` on Windows to create the NSIS installer. Run `packaging/windows.ps1` only on the disposable CI runner because it installs, reinstalls and removes the application.
+
+[Contribution checklist](../CONTRIBUTING.md) · [Performance measurements in Vietnamese](PERFORMANCE_RESULTS.md)

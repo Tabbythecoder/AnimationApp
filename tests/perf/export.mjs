@@ -1,10 +1,10 @@
 // Run once per fresh process. Pass an optional project and MP4 output path.
 import {createHash} from "node:crypto";
-import {project,layer,key} from "../../engine.js";
-import {readProject} from "../../project-files.js";
-import * as renderer from "../../renderer.js";
-import {decode} from "../../pixels.js";
-import {renderFrames,encode} from "../../renderer.js";
+import {project,layer,key} from "../../src/engine.js";
+import {readProject} from "../../src/project-files.js";
+import * as renderer from "../../src/renderer.js";
+import {decode} from "../../src/pixels.js";
+import {renderFrames,encode} from "../../src/renderer.js";
 const [file,output]=process.argv.slice(2);
 const p=file?readProject(file):project(1920,1080);
 p.duration=500;

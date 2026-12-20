@@ -1,17 +1,17 @@
 import { validateCharacters } from "./character-data.js";
-import { interpolateTrack } from "./upstream/stretchystudio/src/renderer/animationEngine.js";
+import { interpolateTrack } from "../upstream/stretchystudio/src/renderer/animationEngine.js";
 import { copyState } from "./raster-data.js";
 import {
   matchTag,
   analyzeGroups,
   estimateSkeletonFromBounds,
   buildArmatureNodes,
-} from "./upstream/stretchystudio/src/io/armatureOrganizer.js";
+} from "../upstream/stretchystudio/src/io/armatureOrganizer.js";
 
 import {
   computeWorldMatrices,
   computeEffectiveProps,
-} from "./upstream/stretchystudio/src/renderer/transforms.js";
+} from "../upstream/stretchystudio/src/renderer/transforms.js";
 export const defaults = {
   x: 0,
   y: 0,

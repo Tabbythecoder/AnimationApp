@@ -1,18 +1,18 @@
-import {checkOutline} from "../character-data.js";
-import {createCharacter,proposeRig,applyJoints,trial,animatePart} from "../character.js";
+import {checkOutline} from "../src/character-data.js";
+import {createCharacter,proposeRig,applyJoints,trial,animatePart} from "../src/character.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {project,layer,key,validate,pose} from "../engine.js";
-import {writeProject,readProject,relink} from "../project-files.js";
-import {catalog} from "../desktop-projects.js";
-import {precompose,splitTime,stretch,copyKeys,pasteKeys,captureMask} from "../animation.js";
-import {drawList} from "../composite.js";
-import {renderFrames} from "../renderer.js";
-import {warp,displacement} from "../deformation.js";
-import {png} from "../pixels.js";
+import {project,layer,key,validate,pose} from "../src/engine.js";
+import {writeProject,readProject,relink} from "../src/project-files.js";
+import {catalog} from "../src/desktop-projects.js";
+import {precompose,splitTime,stretch,copyKeys,pasteKeys,captureMask} from "../src/animation.js";
+import {drawList} from "../src/composite.js";
+import {renderFrames} from "../src/renderer.js";
+import {warp,displacement} from "../src/deformation.js";
+import {png} from "../src/pixels.js";
 const data=(r,a=255)=>"data:image/png;base64,"+png({w:8,h:8,data:Buffer.alloc(256,Buffer.from([r,10,50,a]))}).toString("base64");
 function fixture(){
   const p=project(8,8);p.name="Motion";p.fps=24;p.background="#ffffff";
