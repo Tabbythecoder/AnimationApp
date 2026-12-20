@@ -12,6 +12,10 @@ import * as zlib from "node:zlib";
 // Narrow export fast path for plain 8-bit RGBA PNGs. Leave other formats,
 // metadata, interlacing and nonstandard streams to the existing media backend.
 export function decodeRaster(bytes) {
+  return readPng(bytes,false);
+}
+
+function readPng(bytes,crop) {
   if (zlib.crc32 && bytes.length >= 57 && bytes.readBigUInt64BE() === 0x89504e470d0a1a0an &&
       bytes.readUInt32BE(8) === 13 && bytes.toString("latin1",12,16) === "IHDR" &&
       bytes.readUInt16BE(24) === 0x0806 && bytes.readUIntBE(26,3) === 0) {
@@ -26,18 +30,33 @@ export function decodeRaster(bytes) {
         else if(type==="IEND" && end===i+8 && end+4===bytes.length && parts.length){
           const size=(4*w+1)*h;
           let raw;
-          try { raw=zlib.inflateSync(Buffer.concat(parts),{maxOutputLength:size}); }
+          // Leave one spare byte so zlib can finish without allocating another
+          // chunk and joining the entire image. Keep the exact output limit.
+          const chunkSize=Math.max(16384,size+1);
+          try { raw=zlib.inflateSync(parts.length===1?parts[0]:Buffer.concat(parts),{
+            maxOutputLength:size,chunkSize
+          }); }
           catch { break; }
           if(raw.length!==size)break;
           const data=unfilter(raw,w,h);
-          if(data)return {w,h,data};
+          if(data){
+            const image={w,h,data};
+            if(!crop)return image;
+            const region=rasterRegion(image);
+            // Only this private zlib output is disposable. Release it before
+            // inflating the next layer, never detach a retained or caller buffer.
+            if(region.data!==data && size>=1024*1024 && raw.byteOffset===0)
+              raw.buffer.transfer?.(0);
+            return region;
+          }
           break;
         }else if(i!==8)break;
         i=end+4;
       }
     }
   }
-  return decode(bytes);
+  const image=decode(bytes);
+  return crop?rasterRegion(image):image;
 }
 
 // PNG scanline filters, reconstructed in place with the filter bytes removed.
@@ -218,8 +237,8 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
   let list = drawList(p,time ?? from);
   function get(op) {
     if (!images.has(op.src)) {
-      const im = read(Buffer.from(op.src.split(",")[1], "base64"));
-      images.set(op.src, rasterRegion(im));
+      const bytes=Buffer.from(op.src.split(",")[1], "base64");
+      images.set(op.src,read===decodeRaster?readPng(bytes,true):rasterRegion(read(bytes)));
     }
     return images.get(op.src);
   }
