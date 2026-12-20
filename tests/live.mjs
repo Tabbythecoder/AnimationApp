@@ -11,18 +11,17 @@ function run(cmd, args) {
   });
 }
 import { setTimeout as delay } from "node:timers/promises";
-import { localStore } from "../live-store.js";
-import { request, sessions } from "../live-client.js";
+import { localStore } from "../src/live-store.js";
+import { request, sessions } from "../src/live-client.js";
 import { runEditor } from "./ui.mjs";
 
 const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "motion-live-"));
 const root = path.join(tmp, "work/live");
 const store = await localStore(root);
 try {
-  for (const name of await fs.readdir(".")) {
-    if (/\.(js|py|json)$/.test(name) || name === "manga")
-      await fs.copyFile(name, path.join(tmp, name));
-  }
+  for (const name of ["manga", "package.json"])
+    await fs.copyFile(name, path.join(tmp, name));
+  await fs.cp("src", path.join(tmp, "src"), { recursive: true });
   await fs.symlink(path.resolve("upstream"), path.join(tmp, "upstream"));
   const { click } = runEditor({
     action: async (cmd, data) => {

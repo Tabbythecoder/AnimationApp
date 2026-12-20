@@ -21,7 +21,9 @@ upstream/stretchystudio/LICENSE upstream/stretchystudio/package.json
 upstream/stretchystudio/src/renderer/transforms.js
 upstream/stretchystudio/src/renderer/animationEngine.js
 upstream/stretchystudio/src/io/armatureOrganizer.js
-`.trim().split(/\s+/);
+`.trim().split(/\s+/).map(file =>
+  file.endsWith(".js") && !file.includes("/") ? "src/" + file : file
+);
 module.exports = {
   appId: "com.tabbythecoder.animationapp",
   productName: "AnimationApp",

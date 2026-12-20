@@ -45,7 +45,7 @@ jobs:
       - run: git submodule update --init upstream/stretchystudio
       - name: Check syntax and build browser bundle
         run: |
-          for file in *.js *.mjs *.cjs manga; do node --check "$file"; done
+          for file in src/*.js *.mjs *.cjs manga; do node --check "$file"; done
           bash build-web.sh
           node --check web-bundle.js
       - name: Install FFmpeg on Linux

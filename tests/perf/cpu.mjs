@@ -4,7 +4,7 @@ import {pathToFileURL} from "node:url";
 import {createHash} from "node:crypto";
 import {measureCommand} from "./process.mjs";
 const [root,src,output,repeat="3"]=process.argv.slice(2);
-const load=f=>import(pathToFileURL(resolve(root,f)));
+const load=f=>import(pathToFileURL(resolve(root,"src",f)));
 const {validate,framePose,val}=await load("engine.js");
 const {solve}=await load("rigging.js");
 const data=fs.readFileSync(src);
