@@ -1,4 +1,7 @@
 // This runs in an isolated browser bundle and uses no project files.
+// Physical input in the test window must not overwrite a synthetic drag.
+for(const type of ["pointermove","pointerdown","pointerup","pointercancel","keydown"])
+  window.addEventListener(type,e=>{if(e.isTrusted)e.stopImmediatePropagation()},true);
 const marks=[],costs=[],original=draw;
 draw=function(){
   const start=performance.now();
