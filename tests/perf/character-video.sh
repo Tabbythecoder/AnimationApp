@@ -7,7 +7,7 @@ ffmpeg -v error -i "$out.mp4" -vf 'select=eq(n\,0)+eq(n\,12)+eq(n\,24)' -fps_mod
   node --input-type=module -e '
 import fs from "node:fs";
 import assert from "node:assert/strict";
-import {decode} from "./pixels.js";
+import {decode} from "./src/pixels.js";
 const video=fs.readFileSync(0),size=640*360*4;
 assert.equal(video.length,3*size);
 for(const [i,frame] of [0,12,24].entries()){

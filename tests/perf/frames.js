@@ -54,3 +54,11 @@ check(!stageRenderer.has(0),"Rendered outside selection");
 menus.Animation["Clear RAM preview"]();
 check(stageRenderer.stats().bytes===0&&cacheBar.hidden,"Clear RAM preview");
 result.selected=true;
+picked.clear();
+for(const n of p.layers.slice(0,2))picked.set(n.id,new Set([100]));
+let rejected=false;
+try{await prepareRange(true)}catch(e){rejected=e.message.includes("distinct")}
+check(rejected,"Equal key times should not form a range");
+t=155;
+drawFrame(100);
+check(t===155&&$("clock").textContent.startsWith("0.155"),"Preview moved the playhead");

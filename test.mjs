@@ -10,7 +10,7 @@ import {
   point,
   preset,
   validate,
-} from "./engine.js";
+} from "./src/engine.js";
 test("Stretchy keys, update and step", () => {
   const l = layer("face", 1, 1);
   key(l, 100, "x", 50);
@@ -45,8 +45,8 @@ test("pulse and blink", () => {
   assert.equal(val(l, 75, "opacity"), 0);
 });
 
-import { region, morph } from "./masks.js";
-import { solve, checkLocks, warning } from "./rigging.js";
+import { region, morph } from "./src/masks.js";
+import { solve, checkLocks, warning } from "./src/rigging.js";
 test("Wand respects connectivity, tolerance and alpha", () => {
   const pixels = Uint8Array.from([10, 12, 45, 10, 10, 10].flatMap((v, i) => [v, v, v, i === 4 ? 0 : 255]));
   const result = region(pixels, 3, 2, 0, 0, 2);

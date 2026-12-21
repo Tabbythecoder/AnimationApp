@@ -1,12 +1,12 @@
 ---
-name: Đề xuất cải tiến
-about: Mô tả nhu cầu và cách xác nhận kết quả
+name: Feature request
+about: Describe a workflow and how to measure improvement
 labels: enhancement
 ---
 
-## Thao tác cần cải thiện
+## Current workflow
 
-## Phạm vi và mức ưu tiên
+## Proposed change and scope
 
-## Tiêu chí nghiệm thu
+## Acceptance criteria
 - [ ]

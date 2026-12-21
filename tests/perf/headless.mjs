@@ -26,8 +26,8 @@ const preload=scene?Array.from(new Set([
   ...(scene.characters||[]).flatMap(c=>c.parts.map(a=>a.mask))
 ])).filter(s=>typeof s==="string"&&/^data:image\/png;base64,[a-zA-Z0-9+\/=]+$/.test(s)).map(s=>'<img hidden data-art src="'+s+'">').join(""):"";
 fs.writeFileSync(work+"/browser.html",read("browser.html").replace("</body>",preload+"</body>"));
-for(const name of ["worker-bundle.js","mask-worker.js","contours.js","masks.js","motion-manga.png"]){
-  if(fs.existsSync(path.join(root,name)))fs.copyFileSync(path.join(root,name),work+"/"+name);
+for(const name of ["worker-bundle.js","mask-worker.js","src/contours.js","src/masks.js","motion-manga.png"]){
+  if(fs.existsSync(path.join(root,name)))fs.copyFileSync(path.join(root,name),path.join(work,path.basename(name)));
 }
 const report=work+"/report.json";
 const out=[];

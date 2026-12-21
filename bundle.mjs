@@ -19,5 +19,5 @@ function bundle(file) {
   modules.set(file, mod);
   return mod.id;
 }
-bundle("ui.js");
+bundle("src/ui.js");
 fs.writeFileSync("web-bundle.js", '(()=>{"use strict";\n' + Array.from(modules.values(), m => m.code).join("\n") + '\n})();');

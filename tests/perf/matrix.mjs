@@ -6,9 +6,9 @@ import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {project,layer,key,validate} from "../../engine.js";
-import {solve} from "../../rigging.js";
-import {renderFrames,encode} from "../../renderer.js";
+import {project,layer,key,validate} from "../../src/engine.js";
+import {solve} from "../../src/rigging.js";
+import {renderFrames,encode} from "../../src/renderer.js";
 import assert from "node:assert/strict";
 
 const run=promisify(execFile);

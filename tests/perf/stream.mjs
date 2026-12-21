@@ -1,7 +1,7 @@
 // Run with a private project, ten-second WAV and fresh MP4 path.
-import {key} from "../../engine.js";
-import {readProject} from "../../project-files.js";
-import {encode,renderFrames,decodeRaster} from "../../renderer.js";
+import {key} from "../../src/engine.js";
+import {readProject} from "../../src/project-files.js";
+import {encode,renderFrames,decodeRaster} from "../../src/renderer.js";
 import {createHash} from "node:crypto";
 const [file,wav,target]=process.argv.slice(2);
 const p=readProject(file);

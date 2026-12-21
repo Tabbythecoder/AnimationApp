@@ -4,7 +4,7 @@ const path = require("node:path"),
 // Preserve the existing desktop profile across the product name change.
 const packaged = app.isPackaged && path.basename(__dirname)==="app.asar";
 const appDir = packaged ? path.join(process.resourcesPath, "studio") : __dirname;
-const moduleAt = name => import(require("node:url").pathToFileURL(path.join(appDir,name)).href);
+const moduleAt = name => import(require("node:url").pathToFileURL(path.join(appDir,"src",name)).href);
 if(packaged && !app.commandLine.hasSwitch("user-data-dir")){
   const profile=path.join(app.getPath("appData"),"motion-manga");
   fs.mkdirSync(profile,{recursive:true});

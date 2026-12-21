@@ -882,11 +882,13 @@ function playback() {
     last=now;
     const prev = t;
     t=from+Math.max(0,Math.round(now-start)-from)%(to-from);
+    // Quantize only the painted pose. Audio sync and the playhead use wall time.
+    let frameTime=t;
     if(prefs.frameCache&&mode==="Animation"&&cachedRange){
       const [a,b]=cachedRange;
       if(t>=a&&t<b){
         const sample=a+Math.round(Math.floor((t-a)*p.fps/1000)*1000/p.fps);
-        if(stageRenderer.has(sample))t=sample;
+        if(sample>=from&&stageRenderer.has(sample))frameTime=sample;
       }
     }
     if (
@@ -902,7 +904,7 @@ function playback() {
         });
     }
     const before=performance.now();
-    draw();
+    drawFrame(frameTime);
     const cost=performance.now()-before;
     if(prefs.resolution===0 && mode!=="Masking")adapt(cost,now);
     if(prefs.monitor)sample(now,cost);
@@ -2201,7 +2203,7 @@ async function prepareRange(selected=false){
   let range=p.workArea||[0,p.duration];
   if(selected){
     const times=[...picked.values()].flatMap(set=>[...set]).sort((a,b)=>a-b);
-    if(times.length<2)throw Error("Select at least two keys.");
+    if(times.length<2||times[0]===times.at(-1))throw Error("Select at least two distinct key times.");
     range=[times[0],Math.min(p.duration,times.at(-1)+1000/p.fps)];
   }
   draw();
@@ -2226,7 +2228,8 @@ let easingField;
 function textIfChanged(node,text){
   if(node.textContent!==text)node.textContent=text;
 }
-function draw() {
+function draw() { drawFrame(t) }
+function drawFrame(frameTime) {
   if(atHome)return;
   audio.volume=p.audio?.volume??1;
   if (!play && !audio.paused) audio.pause();
@@ -2239,7 +2242,7 @@ function draw() {
   composite.hidden = $("result").hidden = !triple;
   const l = current();
   if (l?.maskSource && mode === "Masking" && ["Paint","Clone"].includes(maskTool)){imageFor(l.maskSource);imageFor(l.mask)}
-  const keyed=l&&maskFrame(l,t);
+  const keyed=l&&maskFrame(l,frameTime);
   const im = l?.src ? (mode === "Masking" ? (painting && strokeCanvas ? strokeCanvas : source(l)) : imageFor(keyed?.src||l.src)) : null;
   let mask = null;
   if (im && mode === "Masking") {
@@ -2259,8 +2262,8 @@ function draw() {
   const c = view.getContext("2d"),
     s = Math.max(.0001, Math.min((w - 40*unit) / p.w, (h - 40*unit) / p.h)) * zoom;
   matrix = [s, 0, 0, s, (w - p.w * s) / 2 + pan[0]*unit, (h - p.h * s) / 2 + pan[1]*unit];
-  const atTime = framePose(p, t);
-  if (mode === "Rigging" && l && $("jointWarning")) textIfChanged($("jointWarning"),warning(p,l,t,atTime));
+  const atTime = framePose(p, frameTime);
+  if (mode === "Rigging" && l && $("jointWarning")) textIfChanged($("jointWarning"),warning(p,l,frameTime,atTime));
   const showAll = pinned && triple;
   const sourceOnly = mode === "Masking" && isolation==="All" && compare==="Normal" && !showAll;
   const live = new Set([keyed?.mask,keyed?.maskSource,keyed?.src,l?.src,l?.selection,l?.maskSource,l?.mask,l?.original?.src]);
@@ -2273,7 +2276,7 @@ function draw() {
     const solo=!showAll && isolation==="Solo";
     const ghost=!showAll && isolation==="Ghost";
     const previewDoc=mode==="Character"?characters.scene(p):p;
-    list=drawList(previewDoc,t,previewDoc===p?atTime:framePose(previewDoc,t),solo||ghost||painting)
+    list=drawList(previewDoc,frameTime,previewDoc===p?atTime:framePose(previewDoc,frameTime),solo||ghost||painting)
       .filter(op=>!solo||(op.owner||op.layer)===l);
     for(const op of list){
       live.add(op.src);
@@ -2294,7 +2297,7 @@ function draw() {
   if(prefs.frameCache&&cacheRevision!==editVersion()){
     stageRenderer.clear();cacheRevision=editVersion();cachedRange=null;
   }
-  stageRenderer.composite(c,p,matrix,list,!sourceOnly,fadeAt(p,t),mode==="Animation"&&isolation==="All"?prefs.frameCache:0,t);
+  stageRenderer.composite(c,p,matrix,list,!sourceOnly,fadeAt(p,frameTime),mode==="Animation"&&isolation==="All"?prefs.frameCache:0,frameTime);
   drawCacheBar();
   if(prefs.monitor)monitorLayers=list.length;
   const isolated=list.findLast(op=>op.layer===l);
@@ -2347,7 +2350,7 @@ function draw() {
   c.fillStyle = "#81acd3";
   c.lineWidth = 2;
   if(mode==="Rigging"&&l?.pin){
-    const shift=displacement(l,t);
+    const shift=displacement(l,frameTime);
     const [x,y]=pos(l,l.pin.x+(shift?.dx||0),l.pin.y+(shift?.dy||0));
     c.save();c.beginPath();c.arc(x,y,l.pin.radius*s,0,Math.PI*2);c.strokeStyle="#ecae55";c.stroke();
     c.beginPath();c.arc(x,y,6,0,Math.PI*2);c.fillStyle="#ecae55";c.fill();c.restore();
