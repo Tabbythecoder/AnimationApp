@@ -17,6 +17,12 @@ Mốc gốc là bddd231, Linux x64, phiên bản 0.7.0-preview.1. Phạm vi đã
 
 ## Chỗ đã sửa
 
+### Bộ đệm PNG · #16
+
+Khi xuất, renderer.js đã biết số byte sau giải nén của PNG RGBA đơn giản. Dùng một chunk vừa đủ cộng một byte để zlib không nối lại nhiều chunk. Vẫn giới hạn đầu ra theo kích thước đã kiểm tra. Chỉ giải phóng sớm ArrayBuffer của zlib khi đã sao chép vùng alpha, từ 1 MiB và runtime hỗ trợ transfer. Ảnh giữ nguyên kích thước, ảnh từ decoder tùy chỉnh và dữ liệu trả qua decodeRaster không bị tách bộ nhớ.
+
+raster-data.js so sánh hàng Buffer dài 2–64 KiB với hàng số 0 để bỏ qua hàng rỗng. Vẫn dò alpha khi có RGB ẩn hoặc dùng mảng trình duyệt. Chi phí cố định thêm 64 KiB trên mỗi tiến trình Node nạp module.
+
 | Nguyên nhân | Tệp | Xử lý và giới hạn |
 |---|---|---|
 | Khởi chạy FFmpeg cho từng PNG ở khung đầu | renderer.js | Dùng zlib của Node, kiểm CRC và chiều dài, lọc ngược các dòng PNG 8-bit RGBA đơn giản, tối đa 16.777.216 pixel. Ảnh khác và runtime thiếu crc32 dùng đường cũ. |

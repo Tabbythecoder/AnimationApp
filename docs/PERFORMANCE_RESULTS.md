@@ -97,6 +97,20 @@ Cảnh thứ hai gắn matte cho một nửa số lớp, mọi lớp có key xoa
 
 p99 ở 100 lớp tăng 0,022 ms. Chi phí bộ nhớ riêng của Map chưa đo tách biệt.
 
+## PNG thưa và bộ nhớ tạm · #16
+
+Linux x64, Node 26.13.1, trung vị ba tiến trình mới cho mỗi ca trên 42f2df8 và nhánh #16 độc lập. Chạy `node tests/perf/png.mjs` và thêm đối số `dense` cho ảnh phủ kín. Với 32 lần giải mã cùng PNG 3840 × 2160, bỏ lần đầu khi tính trung vị. Thời gian giải mã ảnh thưa 25,11 → 20,38 ms và tìm biên alpha 6,40 → 1,84 ms. Ảnh phủ kín 24,68 → 20,84 ms và 0,048 → 0,065 ms.
+
+Ma trận dùng script của #14 tại 2ca0479 với import trỏ vào từng bản. A, D, E có 30 khung, p99 là giá trị lớn nhất của 29 khung warm. RSS tính cả tạo project trong Node, không tính FFmpeg. Hash RGBA mỗi ca trùng giữa các bản.
+
+| Ca | Khung đầu ms | p50 ms | p95 ms | p99 ms | Peak RSS MiB |
+|---|---:|---:|---:|---:|---:|
+| E · 32 ảnh 4K | 1037 → 684 | 0,067 → 0,117 | 0,325 → 0,199 | 1,328 → 0,271 | 276 → 198 |
+| A · 50 lớp | 426 → 261 | 2,51 → 2,70 | 2,80 → 2,99 | 2,91 → 3,06 | 168 → 114 |
+| D · 500 lớp | 3825 → 2583 | 29,93 → 34,49 | 31,13 → 37,56 | 46,58 → 43,34 | 288 → 258 |
+
+Chỉ thay kích thước chunk và dò hàng trống từng làm RSS ca E tăng lên 315 MiB. Bản cuối giải phóng vùng tạm sau crop. Các ca A và D có p50 warm tăng. F đủ 300 khung và AAC 10 s, RSS 184 → 121 MiB nhưng tổng thời gian 1960 → 2156 ms. G đủ 900 khung, RSS 189 → 115 MiB và tổng 4608 → 5839 ms, riêng chờ pipe 3806 → 5079 ms. Chưa kết luận tốc độ xuất dài hay quan hệ nhân quả từ các lượt chạy không xen kẽ. Xem #11.
+
 ## Đợt 4 · #11
 
 Linux x64, cùng máy với đợt 3. Trung vị của ba tiến trình Node, cùng đầu vào trên mỗi cặp đo.

@@ -183,29 +183,77 @@ test("Sparse export matches full buffers for shared rasters, cropped mattes, mes
   }
 });
 
-test("Plain RGBA PNG scanlines decode all five row filters and multiple IDATs",async()=>{
-  const {decodeRaster}=await import("../src/renderer.js");
+async function plainPng(w,h,rows){
   const {deflateSync,crc32}=await import("node:zlib");
-  if(!crc32)return;
+  if(!crc32)return null;
   function chunk(name,data){
     const out=Buffer.alloc(12+data.length);
     out.writeUInt32BE(data.length);out.write(name,4);data.copy(out,8);
     out.writeUInt32BE(crc32(out.subarray(4,-4)),out.length-4);
     return out;
   }
-  const packed=deflateSync(Buffer.from([
+  const header=Buffer.alloc(13);
+  header.writeUInt32BE(w);header.writeUInt32BE(h,4);
+  header[8]=8;header[9]=6;
+  const packed=deflateSync(rows);
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),
+    chunk("IHDR",header),chunk("IDAT",packed.subarray(0,5)),
+    chunk("IDAT",packed.subarray(5)),chunk("IEND",Buffer.alloc(0))]);
+}
+
+test("Plain RGBA PNG scanlines decode all five row filters and multiple IDATs",async()=>{
+  const {decodeRaster}=await import("../src/renderer.js");
+  const bytes=await plainPng(2,5,Buffer.from([
     0,10,20,30,40,50,60,70,80,
     1,10,20,30,40,40,40,40,40,
     2,0,0,0,0,0,0,0,0,
     3,5,10,15,20,20,20,20,20,
     4,0,0,0,0,0,0,0,0
   ]));
-  const bytes=Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),
-    chunk("IHDR",Buffer.from("00000002000000050806000000","hex")),
-    chunk("IDAT",packed.subarray(0,5)),chunk("IDAT",packed.subarray(5)),chunk("IEND",Buffer.alloc(0))]);
+  if(!bytes)return;
   const {data,w,h}=decodeRaster(bytes);
   assert.equal(w,2);assert.equal(h,5);
   assert.deepEqual(data,Buffer.alloc(40,Buffer.from([10,20,30,40,50,60,70,80])));
+});
+
+test("Releasing large PNG scratch space preserves cropped, full and borrowed images",async()=>{
+  const {decodeRaster}=await import("../src/renderer.js");
+  const w=768,h=512,stride=4*w+1,p=project(w,h),n=layer("Photo",0,0);
+  p.layers.push(n);
+  for(const kind of ["empty","sparse","full"]){
+    const raw=Buffer.alloc(stride*h);
+    if(kind==="sparse")raw.writeUInt32BE(0x80302080,stride*h-4);
+    if(kind==="full")for(let y=0;y<h;y++)raw.fill(177,y*stride+1,(y+1)*stride);
+    const bytes=await plainPng(w,h,raw);
+    if(!bytes)return;
+    n.src="data:image/png;base64,"+bytes.toString("base64");
+    const original=decodeRaster(bytes);
+    const actual=renderFrames(p,0,false).next().value.data;
+    const expected=renderFrames(p,0,false,()=>original).next().value.data;
+    assert.equal(original.data.length,4*w*h);
+    assert.ok(actual.equals(expected),kind);
+  }
+});
+
+test("Wide transparent rows preserve soft alpha, offsets and hidden colour",async()=>{
+  const {decodeRaster}=await import("../src/renderer.js");
+  const {png}=await import("../src/pixels.js");
+  for(const w of [511,512,3840,16384,16385]){
+    const h=8,data=Buffer.alloc(4*w*h+9).subarray(9);
+    assert.equal(alphaBounds(data,w,h),null);
+    data[4*w]=233;
+    assert.equal(alphaBounds(data,w,h),null);
+    data[4*(2*w-1)+3]=1;
+    data[4*w*6+3]=255;
+    const expected={x:0,y:1,width:w,height:6};
+    assert.deepEqual(alphaBounds(data,w,h),expected);
+    assert.deepEqual(alphaBounds(new Uint8ClampedArray(data),w,h),expected);
+    if(w===3840){
+      const bytes=png({w,h,data});
+      assert.deepEqual(decodeRaster(bytes).data,data);
+      assert.throws(()=>decodeRaster(bytes.subarray(0,32)));
+    }
+  }
 });
 
 test("Returning masks share decoded pixels within one export and evict old entries",()=>{
