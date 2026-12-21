@@ -155,3 +155,13 @@ edit("Preview","Mask");draw();
 edit("Preview","Animation");draw();
 edit("Preview","Image");
 result.history=undo.length;
+// Exercise the same serialized Wand kernel on either side of the worker threshold.
+for(const size of [256,512]){
+  const ctx=surface({width:size,height:size});
+  ctx.fillStyle="white";ctx.fillRect(0,0,size,size);
+  ctx.fillStyle="black";ctx.fillRect(size/2,0,1,size);
+  const used=await filterMask("Wand",ctx,[0,0,0]);
+  check(used===(size===512),"Wand worker path");
+  const alpha=ctx.getImageData(0,0,size,1).data;
+  for(let x=0;x<size;x++)check(alpha[x*4+3]===(x<size/2?255:0),"Wand boundary");
+}

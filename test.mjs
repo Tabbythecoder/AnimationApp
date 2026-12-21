@@ -77,3 +77,37 @@ test("IK reaches target and respects locked joints", () => {
   key(c, 0, "x", 15);
   assert.ok(warning(p, c, 0));
 });
+
+test("Wand scanlines preserve every selected, rejected and unseen pixel", () => {
+  // Independent four-neighbour reference, including the rejected boundary.
+  function reference(data, w, h, start, tolerance) {
+    const seen = new Uint8Array(w*h), todo = [start];
+    while (todo.length) {
+      const i = todo.pop();
+      if (seen[i]) continue;
+      const matches = [0,1,2,3].every(k => Math.abs(data[4*i+k]-data[4*start+k]) <= tolerance);
+      seen[i] = matches ? 255 : 1;
+      if (!matches) continue;
+      if (i%w) todo.push(i-1);
+      if (i%w+1<w) todo.push(i+1);
+      if (i>=w) todo.push(i-w);
+      if (i+w<seen.length) todo.push(i+w);
+    }
+    return seen;
+  }
+  for (const [w,h] of [[1,1],[1,97],[120,1],[23,29],[513,43]]) {
+    const data = new Uint8ClampedArray(4*w*h);
+    // Alternating solid and perforated rows force queue growth after wrapping.
+    for (let i=0;i<w*h;i++) {
+      data[4*i] = Math.floor(i/w)%2 && i%2 ? 240 : i%21;
+      data[4*i+3] = i%19 ? 255 : 132;
+    }
+    for (const start of [0,w-1,Math.floor(w*h/2),w*h-1]) {
+      for (const tolerance of [0,12,128,255]) {
+        assert.deepEqual(region(data,w,h,start%w,Math.floor(start/w),tolerance),
+          reference(data,w,h,start,tolerance));
+      }
+    }
+    assert.deepEqual(region(data,w,h,-1,0,10),new Uint8Array(w*h));
+  }
+});
