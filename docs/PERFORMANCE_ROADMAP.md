@@ -23,7 +23,7 @@
 | 05 | Map matte, tìm nhị phân key mask | Profile pose, IK, phân bổ tạm |
 | 06 | Hàng timeline và danh sách layer theo viewport | Đo scrub, tái sử dụng DOM |
 | 07 | LRU RAM có giới hạn, dựng trước, thanh cache và clear | Dựng trước layer động đặc biệt, đánh giá cache đĩa |
-| 08 | Auto khi phát, trả Full khi dừng | Kéo và scrub thích ứng |
+| 08 | Auto khi phát và tua timeline, trả Full khi dừng | Đo thêm thao tác kéo trực tiếp trên canvas |
 | 09 | Pool Worker cho mask, truyền buffer, fallback | Hủy chuẩn bị frame cũ và đo OffscreenCanvas |
 | 10 | Raw stream, backpressure, đo pipe | Tách chi phí encoder và giảm RSS |
 | 11 | Thử encoder thực, chọn khả dụng, thử lại CPU | Kiểm chứng driver GPU và lựa chọn tự động theo tốc độ |

@@ -122,3 +122,19 @@ F xuất 300 khung có AAC trong 2140 ms, G xuất 900 khung có nhiều khoản
 ## Dựng trước · #13
 
 Zen headless tests/perf/frames.js xác nhận dựng đủ 6 khung cho vùng 200 ms ở 30 FPS, dùng lại khi chọn đúng thời điểm, xóa cache, hủy và giới hạn theo key đã chọn. Chưa có so sánh FPS khi bật và tắt pre-render trên phần cứng thật.
+
+## Interactive playback and scrubbing · #21
+
+Run `./build-web.sh`, `node bundle.mjs` and `node_modules/.bin/electron tests/perf/electron.cjs`. The harness injects a synthetic scene into a private browser bundle. It tests key stepping, marker snapping, pointer cancellation and a viewport change from 1280 × 800 to 1024 × 720. For older revisions that draw on every event, omit the new draw-count and cancellation assertions when measuring a baseline.
+
+One Linux Electron run per version against d6c0585, 60 FPS cap, Auto preview, 1920 × 1080 projects sharing a small sprite. One in five sprites rotates. Each playback sample covers 1.5 seconds after warmup. Scrubbing sends four moves per display cycle for 24 cycles.
+
+| Layers | Draws/s before → after | Draw p95 ms before → after | New p99 ms | Scrub ms before → after |
+| --- | --- | --- | --- | --- |
+| 50 | 47.9 → 60.0 | 6.4 → 4.9 | 7.7 | 341 → 173 |
+| 100 | 47.9 → 60.0 | 5.8 → 4.8 | 8.5 | 231 → 168 |
+| 200 | 47.9 → 60.0 | 6.0 → 7.7 | 20.0 | 281 → 166 |
+| 500 | 47.9 → 60.0 | 9.4 → 8.5 | 9.6 | 431 → 183 |
+| 1000 | 47.2 → 59.8 | 10.1 → 11.5 | 11.9 | 747 → 371 |
+
+The new version drew 24 times during each scrub, down from 96–97. End-of-run Electron working sets summed to 923 MiB in both runs. Shared memory can be counted twice. The missed-frame estimate compares draw count with the configured cap. Display presentation and peak memory require separate measurement. The layer preview recorded one WebGL upload and one draw per scene. The stage used Canvas 2D. Independent full-resolution textures need a separate test.
