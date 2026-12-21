@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {add} from "../backend.js";
-import {exportQueue} from "../export-queue.js";
-import {probeEncoders,videoOptions} from "../video-encoding.js";
+import {add} from "../src/backend.js";
+import {exportQueue} from "../src/export-queue.js";
+import {probeEncoders,videoOptions} from "../src/video-encoding.js";
 
 test("Encoder selection and actual CPU encode",async()=>{
   assert.ok((await probeEncoders()).includes("libx264"));
@@ -41,7 +41,7 @@ test("Work area audio stops at the final output frame",async()=>{
   const {execFile}=await import("node:child_process");
   const {promisify}=await import("node:util");
   const run=promisify(execFile);
-  const {render}=await import("../backend.js");
+  const {render}=await import("../src/backend.js");
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"anim-audio-"));
   try{
     const p=await add(null,"motion-manga.png"),wav=path.join(dir,"tone.wav"),out=path.join(dir,"range.mp4");

@@ -1,6 +1,6 @@
 // 1080p held backdrop and one moving translucent strip.
-import {project,layer,key} from "../../engine.js";
-import {renderFrames} from "../../renderer.js";
+import {project,layer,key} from "../../src/engine.js";
+import {renderFrames} from "../../src/renderer.js";
 import {createHash} from "node:crypto";
 const p=project(),arm=layer("Arm",600,400),base=layer("Paper",0,0);
 p.layers.push(arm,base);

@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {project,layer,framePose,pose,inverse,point,movePivot,reparent,key,val,validate,appendScene} from "../engine.js";
-import {solve,signedAngle,checkLocks} from "../rigging.js";
-import {meshRows} from "../mesh.js";
-import {drawList} from "../composite.js";
-import {renderFrames,composite} from "../renderer.js";
-import {copyState,alphaBounds} from "../raster-data.js";
+import {project,layer,framePose,pose,inverse,point,movePivot,reparent,key,val,validate,appendScene} from "../src/engine.js";
+import {solve,signedAngle,checkLocks} from "../src/rigging.js";
+import {meshRows} from "../src/mesh.js";
+import {drawList} from "../src/composite.js";
+import {renderFrames,composite} from "../src/renderer.js";
+import {copyState,alphaBounds} from "../src/raster-data.js";
 import {interpolateMeshVerts} from "../upstream/stretchystudio/src/renderer/animationEngine.js";
 function close(a,b,tolerance=.001){
   const gap=Math.hypot(...a.map((x,i)=>x-b[i]));
@@ -153,7 +153,7 @@ test("Nested clip rejection matches per-pixel sampling, including half-open edge
 });
 
 test("Sparse export matches full buffers for shared rasters, cropped mattes, mesh and pins",async()=>{
-  const {warp}=await import("../deformation.js");
+  const {warp}=await import("../src/deformation.js");
   const p=project(80,60);
   const [part,mask]=p.layers=[layer("Part",33,26),layer("Matte",35,25)];
   part.src=mask.src="data:image/png;base64,AA==";
@@ -184,7 +184,7 @@ test("Sparse export matches full buffers for shared rasters, cropped mattes, mes
 });
 
 test("Plain RGBA PNG scanlines decode all five row filters and multiple IDATs",async()=>{
-  const {decodeRaster}=await import("../renderer.js");
+  const {decodeRaster}=await import("../src/renderer.js");
   const {deflateSync,crc32}=await import("node:zlib");
   if(!crc32)return;
   function chunk(name,data){

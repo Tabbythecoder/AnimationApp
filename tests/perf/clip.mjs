@@ -1,6 +1,6 @@
 // CPU only. Isolate clipping cost from PNG decoding and FFmpeg.
 import {createHash} from "node:crypto";
-import {composite} from "../../renderer.js";
+import {composite} from "../../src/renderer.js";
 
 const w=1920,h=1080,out=Buffer.alloc(w*h*4);
 const image={w:80,h:48,data:Buffer.alloc(80*48*4,Buffer.from([99,180,40,197])),

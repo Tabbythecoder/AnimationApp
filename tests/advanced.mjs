@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { edgeMap, snap, trace, handleHit, editHandle, cleanMask, highlightWhite } from "../contours.js";
-import { project, layer, key, pose, point, val, preset, validate, appendScene, sceneAt, rig } from "../engine.js";
-import { rigTemplate, applyRig, gap, velocity, retime, follow, reorder } from "../studio.js";
-import { checkLocks, solve } from "../rigging.js";
-import { meshRows } from "../mesh.js";
+import { edgeMap, snap, trace, handleHit, editHandle, cleanMask, highlightWhite } from "../src/contours.js";
+import { project, layer, key, pose, point, val, preset, validate, appendScene, sceneAt, rig } from "../src/engine.js";
+import { rigTemplate, applyRig, gap, velocity, retime, follow, reorder } from "../src/studio.js";
+import { checkLocks, solve } from "../src/rigging.js";
+import { meshRows } from "../src/mesh.js";
 const pixel = (d, i, v) => d.fill(v, i * 4, i * 4 + 4);
 const art = (name, x = 50) => ({ ...layer(name, x, 40), src: "data:image/png;base64,AAAA", box: { x: x - 40, y: 20, width: 80, height: 100 } });
 test("Magnetic trace follows curved ink and edge snap leaves flat paper unchanged", () => {
@@ -96,7 +96,7 @@ test("Storyboard reorders scene-local keys, notes and visibility; rig stays insi
   rig(p, 1200); validate(p);
   assert.equal(pose(p, face, 100).alpha, 0); assert.equal(pose(p, face, 1200).alpha, 1);
 });
-import { diskArchive } from "../desktop-archive.js";
+import { diskArchive } from "../src/desktop-archive.js";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -120,7 +120,7 @@ test("Recovery after reopening storage, rolling history and independent library"
   } finally { await fs.rm(root, { force: true, recursive: true }) }
 });
 
-import {contour,checkPath,flatten} from "../outline.js";
+import {contour,checkPath,flatten} from "../src/outline.js";
 test("Pixel contours preserve corners on narrow, concave and edge-touching regions",()=>{
   const outline=rows=>contour(Uint8Array.from(rows.join(""),x=>+x*255),rows[0].length,rows.length);
   assert.deepEqual(outline(["1111","1111"]),[[0,0],[4,0],[4,2],[0,2]]);

@@ -9,9 +9,9 @@ ffmpeg -v error -f lavfi -i sine=duration=0.3 "$dir/tone.wav"
 node --input-type=module - "$binary" "$dir" <<'JS'
 import assert from "node:assert/strict";
 import path from "node:path";
-import {useMediaBinary} from "./media.js";
-import {soundtrack} from "./sound.js";
-import {add,render} from "./backend.js";
+import {useMediaBinary} from "./src/media.js";
+import {soundtrack} from "./src/sound.js";
+import {add,render} from "./src/backend.js";
 const [binary,dir]=process.argv.slice(2);
 useMediaBinary(path.resolve(binary));
 process.env.PATH=dir;

@@ -22,7 +22,7 @@ run_command key "$project" 3 200 x 40
 run_command preview "$project" "$dir/mid.png" 100
 run_command check "$project"
 node --input-type=module - "$dir" <<'JS'
-import {decode} from "./pixels.js"
+import {decode} from "./src/pixels.js"
 import fs from "node:fs"
 import assert from "node:assert/strict"
 const read=name=>decode(fs.readFileSync(process.argv[2]+"/"+name+".png")).data
@@ -46,8 +46,8 @@ ffmpeg -v error -i "$dir/draft.mp4" -pix_fmt gray -f rawvideo "$dir/frames.bin"
 node --input-type=module - "$dir" <<'JS'
 import fs from "node:fs"
 import assert from "node:assert/strict"
-import {decode} from "./pixels.js"
-import {edgeMap,snap} from "./contours.js"
+import {decode} from "./src/pixels.js"
+import {edgeMap,snap} from "./src/contours.js"
 const dir=process.argv[2]
 const frames=fs.readFileSync(dir+"/frames.bin")
 const {w,h,data}=decode(fs.readFileSync(dir+"/Background.png"))
