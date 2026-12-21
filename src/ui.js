@@ -2212,7 +2212,7 @@ async function prepareRange(selected=false){
   if(result.stored)cachedRange=range;
   drawCacheBar(true);
   textIfChanged($("hud"),"RAM · "+result.stored+" frames");
-  if(!result.stored)throw Error("No eligible frames. Check the RAM limit and loaded layers. Pins, mattes and nested clips are skipped.");
+  if(!result.stored)throw Error("No eligible frames. Check the RAM limit and loaded layers. Pins and mattes are skipped.");
 }
 let rowOffset=0,fullHeight=0;
 $("tracks").onscroll=()=>{if(fullHeight>timeline.height){timelineDirty=true;queueDraw()}};

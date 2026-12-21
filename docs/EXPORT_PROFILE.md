@@ -34,14 +34,22 @@ System FFmpeg successfully encoded the same clip on an RTX 3050 Laptop GPU. H.26
 
 ## Integrated regression check
 
-A single pass of `node tests/perf/matrix.mjs CASE` against 8e60838 and the combined runtime from #3, #14, #17 and #19 produced matching RGBA hashes for A–E. The measurements include machine load and are separate from the 54-layer clip above.
+Medians of three passes of `node tests/perf/matrix.mjs CASE` against 8e60838 and the combined renderer from #3, #14, #17 and #19 produced matching RGBA hashes for A–E. These runs predate #26 and include variations in machine load. Each CPU case measures one cold frame and 29 warm frames. The p99 here is the slowest warm frame.
 
-| Case | First frame ms | Warm p50 ms | Warm p95 ms | Peak Node RSS MiB |
-| --- | ---: | ---: | ---: | ---: |
-| A | 443 → 269 | 2.68 → 2.62 | 3.45 → 2.89 | 165 → 110 |
-| B | 1041 → 617 | 1.35 → 1.36 | 1.84 → 1.70 | 216 → 137 |
-| C | 2249 → 1457 | 1.08 → 0.93 | 7.42 → 8.42 | 226 → 150 |
-| D | 4989 → 3186 | 41.79 → 35.41 | 44.43 → 51.57 | 290 → 233 |
-| E | 1958 → 934 | 0.17 → 0.17 | 0.57 → 0.27 | 246 → 196 |
+| Case | First frame ms | Warm p50 ms | Warm p95 ms | Warm p99 ms | Peak Node RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 479 → 269 | 2.74 → 2.66 | 4.44 → 2.89 | 5.56 → 3.13 | 179 → 113 |
+| B | 1041 → 617 | 1.35 → 1.36 | 1.84 → 1.70 | 2.75 → 2.07 | 204 → 139 |
+| C | 2249 → 1423 | 1.06 → 0.93 | 7.42 → 9.10 | 11.69 → 12.07 | 226 → 153 |
+| D | 5540 → 3186 | 42.79 → 26.86 | 54.97 → 29.86 | 75.42 → 45.68 | 290 → 235 |
+| E | 1434 → 934 | 0.13 → 0.17 | 0.54 → 0.27 | 1.36 → 0.40 | 273 → 196 |
 
-F took 3098 → 2756 ms with 300 frames and ten seconds of AAC. G took 7755 → 7579 ms with 900 frames. Cases C and D had slower warm p95 times. The 500-layer CPU composition still exceeds a 33.33 ms frame budget. Continue profiling nested compositions and backpressure before changing defaults.
+F took 3155 → 2756 ms with 300 frames and ten seconds of AAC. G took 7755 → 7579 ms with 900 frames. Case C had a slower warm p95. The 500-layer CPU composition still exceeded a 33.33 ms frame budget at p99. Pipe wait for G increased from 6492 to 6671 ms.
+
+## Nested composition reuse · #26
+
+The old draw comparison rejected every clipped operation. A static background inside a composition disabled prefix reuse even when only an independent title moved. The shared comparison in `src/composite.js` now checks the dimensions and world transform of every ancestor clip. A counter-translated child can remain still while its parent's clip moves. The regression in `tests/quality.mjs` checks this against a full redraw. Mutable pins, mattes and paint operations still take the conservative path.
+
+Run `node tests/perf/nested.mjs` and add `full` to bypass caching. This synthetic case uses a single shared translucent sprite across 100 clipped layers with a moving foreground at 1080p. Across three runs each, warm p50 dropped from 59.47 to 1.07 ms, p95 from 70.66 to 2.33 ms and p99 from 74.07 to 3.06 ms. The median first frame increased from 53.61 to 81.16 ms and peak Node RSS rose from 81.7 to 89.0 MiB to retain the background. All 60-frame RGBA sequences matched the uncached reference. This case isolates CPU composition. Moving every clip or including encoding will change the benefit.
+
+The browser stage and pre-render path share a memory estimate for canvas pixels, draw records, clip geometry and mesh rows. The headless frames test verifies a cached nested frame, changes its parent bounds, then compares the result with a cleared stage.
