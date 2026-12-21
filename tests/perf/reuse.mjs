@@ -1,9 +1,9 @@
 // Time draw-list evaluation separately from raster work. No private assets.
 import {createHash} from "node:crypto";
-import {layer,project,key} from "../../engine.js";
-import {drawList} from "../../composite.js";
-import {renderFrames,decodeRaster} from "../../renderer.js";
-import {png} from "../../pixels.js";
+import {layer,project,key} from "../../src/engine.js";
+import {drawList} from "../../src/composite.js";
+import {renderFrames,decodeRaster} from "../../src/renderer.js";
+import {png} from "../../src/pixels.js";
 
 const p=project(1920,1080);
 p.height=1080;p.duration=2000;p.fps=30;

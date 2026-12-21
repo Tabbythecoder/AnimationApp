@@ -15,7 +15,7 @@ export async function fromParts(folder, source) {
   return validate(p);
 }
 export async function decompose(file) {
-  const script = path.join(import.meta.dirname, "infer.sh");
+  const script = path.join(import.meta.dirname, "..", "infer.sh");
   const folder = await new Promise((resolve, reject) => {
     const child = spawn("bash", [script, path.resolve(file)], {windowsHide:true});
     let dst = "",

@@ -1,8 +1,8 @@
 // Run each variant in a fresh process. Keep source generation outside timings.
 import {deflateSync,crc32} from "node:zlib";
 import {createHash} from "node:crypto";
-import {decodeRaster} from "../../renderer.js";
-import {alphaBounds} from "../../raster-data.js";
+import {decodeRaster} from "../../src/renderer.js";
+import {alphaBounds} from "../../src/raster-data.js";
 import assert from "node:assert/strict";
 
 function chunk(type,data){

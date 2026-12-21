@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {project,layer,framePose,pose,inverse,point,movePivot,reparent,key,val,validate,appendScene} from "../engine.js";
-import {solve,signedAngle,checkLocks} from "../rigging.js";
-import {meshRows} from "../mesh.js";
-import {drawList} from "../composite.js";
-import {renderFrames,composite} from "../renderer.js";
-import {copyState,alphaBounds} from "../raster-data.js";
+import {project,layer,framePose,pose,inverse,point,movePivot,reparent,key,val,validate,appendScene} from "../src/engine.js";
+import {solve,signedAngle,checkLocks} from "../src/rigging.js";
+import {meshRows} from "../src/mesh.js";
+import {drawList} from "../src/composite.js";
+import {renderFrames,composite} from "../src/renderer.js";
+import {copyState,alphaBounds} from "../src/raster-data.js";
 import {interpolateMeshVerts} from "../upstream/stretchystudio/src/renderer/animationEngine.js";
 function close(a,b,tolerance=.001){
   const gap=Math.hypot(...a.map((x,i)=>x-b[i]));
@@ -119,7 +119,7 @@ test("Cached frames match full redraws across motion, scene cuts and fades",()=>
 });
 
 test("Sparse export matches full buffers for shared rasters, cropped mattes, mesh and pins",async()=>{
-  const {warp}=await import("../deformation.js");
+  const {warp}=await import("../src/deformation.js");
   const p=project(80,60);
   const [part,mask]=p.layers=[layer("Part",33,26),layer("Matte",35,25)];
   part.src=mask.src="data:image/png;base64,AA==";
@@ -168,7 +168,7 @@ async function plainPng(w,h,rows){
 }
 
 test("Plain RGBA PNG scanlines decode all five row filters and multiple IDATs",async()=>{
-  const {decodeRaster}=await import("../renderer.js");
+  const {decodeRaster}=await import("../src/renderer.js");
   const bytes=await plainPng(2,5,Buffer.from([
     0,10,20,30,40,50,60,70,80,
     1,10,20,30,40,40,40,40,40,
@@ -183,7 +183,7 @@ test("Plain RGBA PNG scanlines decode all five row filters and multiple IDATs",a
 });
 
 test("Releasing large PNG scratch space preserves cropped, full and borrowed images",async()=>{
-  const {decodeRaster}=await import("../renderer.js");
+  const {decodeRaster}=await import("../src/renderer.js");
   const w=768,h=512,stride=4*w+1,p=project(w,h),n=layer("Photo",0,0);
   p.layers.push(n);
   for(const kind of ["empty","sparse","full"]){
@@ -202,8 +202,8 @@ test("Releasing large PNG scratch space preserves cropped, full and borrowed ima
 });
 
 test("Wide transparent rows preserve soft alpha, offsets and hidden colour",async()=>{
-  const {decodeRaster}=await import("../renderer.js");
-  const {png}=await import("../pixels.js");
+  const {decodeRaster}=await import("../src/renderer.js");
+  const {png}=await import("../src/pixels.js");
   for(const w of [511,512,3840,16384,16385]){
     const h=8,data=Buffer.alloc(4*w*h+9).subarray(9);
     assert.equal(alphaBounds(data,w,h),null);

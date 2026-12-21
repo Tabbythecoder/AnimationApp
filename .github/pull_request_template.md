@@ -1,7 +1,10 @@
 Closes #
 
-## Thay đổi
+## Changes
 
-## Kiểm thử và kết quả
+## Tests and results
 
-## Giới hạn còn lại
+## Known limitations
+
+## Privacy and distribution
+- [ ] The diff excludes private data, secrets, unlicensed assets and generated builds.

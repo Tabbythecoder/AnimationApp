@@ -1,8 +1,8 @@
 // Private test input is never added to the application bundle.
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
-import { add, raster, save } from "../../backend.js";
-import { layer, key } from "../../engine.js";
+import { add, raster, save } from "../../src/backend.js";
+import { layer, key } from "../../src/engine.js";
 const [source, dest] = process.argv.slice(2);
 if (!source || !dest) throw Error("Provide the manga page JPEG and an empty output directory");
 fs.mkdirSync(dest, {recursive:true});
