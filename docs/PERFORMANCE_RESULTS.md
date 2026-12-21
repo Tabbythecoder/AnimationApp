@@ -113,6 +113,8 @@ Chỉ thay kích thước chunk và dò hàng trống từng làm RSS ca E tăng
 
 ## Đợt 4 · #11
 
+[Follow-up measurements and Linux profiler](EXPORT_PROFILE.md)
+
 Linux x64, cùng máy với đợt 3. Trung vị của ba tiến trình Node, cùng đầu vào trên mỗi cặp đo.
 
 | Ca đo | Trước | Sau |
