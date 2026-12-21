@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {project,layer,framePose,pose,inverse,point,movePivot,reparent,key,val,validate,appendScene} from "../engine.js";
-import {solve,signedAngle,checkLocks} from "../rigging.js";
-import {meshRows} from "../mesh.js";
-import {drawList} from "../composite.js";
-import {renderFrames,composite} from "../renderer.js";
-import {copyState,alphaBounds} from "../raster-data.js";
+import {project,layer,framePose,pose,inverse,point,movePivot,reparent,key,val,validate,appendScene} from "../src/engine.js";
+import {solve,signedAngle,checkLocks} from "../src/rigging.js";
+import {meshRows} from "../src/mesh.js";
+import {drawList} from "../src/composite.js";
+import {renderFrames,composite} from "../src/renderer.js";
+import {copyState,alphaBounds} from "../src/raster-data.js";
 import {interpolateMeshVerts} from "../upstream/stretchystudio/src/renderer/animationEngine.js";
 function close(a,b,tolerance=.001){
   const gap=Math.hypot(...a.map((x,i)=>x-b[i]));
@@ -116,4 +116,95 @@ test("Cached frames match full redraws across motion, scene cuts and fades",()=>
   }
   assert.equal(count,36);
   assert.ok(reference.next().done);
+});
+
+test("Sparse export matches full buffers for shared rasters, cropped mattes, mesh and pins",async()=>{
+  const {warp}=await import("../src/deformation.js");
+  const p=project(80,60);
+  const [part,mask]=p.layers=[layer("Part",33,26),layer("Matte",35,25)];
+  part.src=mask.src="data:image/png;base64,AA==";
+  part.pin={x:34.3,y:26.4,radius:30};
+  part.box={x:27,y:20,width:13,height:11};part.mesh=true;
+  part.matte=mask.id;
+  for(const [k,v] of Object.entries({pinX:7.32,pinY:-4.81,bend:3.9,rotation:11.5}))
+    key(part,0,k,v);
+  const src=Buffer.alloc(p.w*p.h*4);
+  for(let y=20;y<31;y++)for(let x=27;x<40;x++)
+    src.writeUInt32BE(0x9231ab00+(x*y)%256,4*(y*p.w+x));
+  const read=()=>({data:src,w:p.w,h:p.h});
+  for(const invert of [false,true]){
+    part.invertMatte=invert;
+    const expected=Buffer.alloc(src.length,255);
+    for(const op of drawList(p,0)){
+      const im={...read(),data:Buffer.from(src)};
+      if(op.pin)warp(im.data,p.w,p.h,op.pin);
+      if(op.matte)op.matte.image=read();
+      im.bounds=alphaBounds(im.data,p.w,p.h);
+      composite(expected,p.w,p.h,1,0,0,im,op);
+    }
+    let calls=0;
+    const actual=renderFrames(p,0,false,()=>{calls++;return read()}).next().value;
+    assert.equal(calls,1);
+    assert.ok(expected.equals(actual.data));
+  }
+});
+
+test("Plain RGBA PNG scanlines decode all five row filters and multiple IDATs",async()=>{
+  const {decodeRaster}=await import("../src/renderer.js");
+  const {deflateSync,crc32}=await import("node:zlib");
+  if(!crc32)return;
+  function chunk(name,data){
+    const out=Buffer.alloc(12+data.length);
+    out.writeUInt32BE(data.length);out.write(name,4);data.copy(out,8);
+    out.writeUInt32BE(crc32(out.subarray(4,-4)),out.length-4);
+    return out;
+  }
+  const packed=deflateSync(Buffer.from([
+    0,10,20,30,40,50,60,70,80,
+    1,10,20,30,40,40,40,40,40,
+    2,0,0,0,0,0,0,0,0,
+    3,5,10,15,20,20,20,20,20,
+    4,0,0,0,0,0,0,0,0
+  ]));
+  const bytes=Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),
+    chunk("IHDR",Buffer.from("00000002000000050806000000","hex")),
+    chunk("IDAT",packed.subarray(0,5)),chunk("IDAT",packed.subarray(5)),chunk("IEND",Buffer.alloc(0))]);
+  const {data,w,h}=decodeRaster(bytes);
+  assert.equal(w,2);assert.equal(h,5);
+  assert.deepEqual(data,Buffer.alloc(40,Buffer.from([10,20,30,40,50,60,70,80])));
+});
+
+test("Returning masks share decoded pixels within one export and evict old entries",()=>{
+  const p=project(16,9),eye=layer("Eye",8,4);
+  p.layers.push(eye);
+  p.fps=10;p.height=9;
+  const run=(ids,cache)=>{
+    p.duration=ids.length*100;
+    eye.maskKeys=ids.map((id,i)=>({
+      time:i*100,src:"data:image/png;base64,"+Buffer.from([id]).toString("base64")
+    }));
+    eye.src=eye.maskKeys[0].src;
+    let reads=0;
+    const read=([id])=>{
+      reads++;
+      return {w:16,h:9,data:Buffer.alloc(16*9*4,Buffer.from([id,0,0,255]))};
+    };
+    const pixels=Array.from(renderFrames(p,null,false,read,cache),({data})=>data[0]);
+    assert.deepEqual(pixels,ids);
+    return reads;
+  };
+  assert.equal(run([1,2,1,2,2,1],true),2);
+  assert.equal(run([1,2,1],false),3);
+  assert.equal(run([...Array.from({length:130},(_,i)=>i),0],true),131);
+});
+
+test("Work area uses original times and stops at the exclusive end",()=>{
+  const p=project(16,9),sprite=layer("Moving",8,4);
+  sprite.src="data:image/png;base64,AA==";p.layers.push(sprite);
+  p.fps=10;p.height=9;p.duration=1000;
+  key(sprite,0,"x",0,"linear");key(sprite,1000,"x",15);
+  const read=()=>({data:Buffer.alloc(16*9*4,100),w:16,h:9});
+  const all=Array.from(renderFrames(p,null,false,read,false),f=>Buffer.from(f.data));
+  const range=Array.from(renderFrames(p,null,false,read,true,[300,700]),f=>Buffer.from(f.data));
+  assert.deepEqual(range,all.slice(3,7));
 });

@@ -1,6 +1,6 @@
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
-const load=f=>import(pathToFileURL(resolve(process.argv[2]||".",f)));
+const load=f=>import(pathToFileURL(resolve(process.argv[2]||".","src",f)));
 const {layer,project,pose,point,key,reparent,movePivot}=await load("engine.js");
 const {meshRows}=await load("mesh.js");
 const {solve}=await load("rigging.js");

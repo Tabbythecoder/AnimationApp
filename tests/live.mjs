@@ -5,24 +5,23 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 function run(cmd, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { stdio: "inherit" });
+    const child = spawn(cmd, args, { stdio: "inherit", env:{...process.env,XDG_CONFIG_HOME:tmp,APPDATA:tmp} });
     child.on("error", reject);
     child.on("close", code => code ? reject(Error("Exit " + code)) : resolve());
   });
 }
 import { setTimeout as delay } from "node:timers/promises";
-import { localStore } from "../live-store.js";
-import { request, sessions } from "../live-client.js";
+import { localStore } from "../src/live-store.js";
+import { request, sessions } from "../src/live-client.js";
 import { runEditor } from "./ui.mjs";
 
 const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "motion-live-"));
 const root = path.join(tmp, "work/live");
 const store = await localStore(root);
 try {
-  for (const name of await fs.readdir(".")) {
-    if (/\.(js|py|json)$/.test(name) || name === "manga")
-      await fs.copyFile(name, path.join(tmp, name));
-  }
+  for (const name of ["manga", "package.json"])
+    await fs.copyFile(name, path.join(tmp, name));
+  await fs.cp("src", path.join(tmp, "src"), { recursive: true });
   await fs.symlink(path.resolve("upstream"), path.join(tmp, "upstream"));
   const { click } = runEditor({
     action: async (cmd, data) => {
@@ -56,6 +55,11 @@ try {
     return fs.readFile(out, "utf8");
   };
   const json = async (...args) => JSON.parse(await call(...args));
+  const installed=await localStore(path.join(tmp,"motion-manga","live"));
+  try {
+    await installed.write("heartbeat",{time:Date.now(),host:"desktop"});
+    assert.deepEqual(await json("--installed","sessions"),[{id:installed.id,host:"desktop"}]);
+  } finally { await installed.close(); }
   await run("ffmpeg", [
     "-v", "error", "-f", "lavfi", "-i", "color=white:s=320x180", "-frames:v", "1",
     path.join(tmp, "Background.png"),
@@ -64,6 +68,14 @@ try {
   assert.equal((await json("status")).layers, 0);
   await call("add", path.join(tmp, "Background.png"));
   assert.equal((await json("list"))[0].name, "Background");
+  const source=(await json("list"))[0];
+  const actor=await json("character-create",source.id,"Alice");
+  assert.equal((await json("character-list"))[0].id,actor.id);
+  assert.equal((await json("character-inspect",actor.id)).sourceId,source.id);
+  await call("source","@"+source.id,path.join(tmp,"actor.png"));
+  assert.ok((await fs.stat(path.join(tmp,"actor.png"))).size>0);
+  await call("undo");
+  await call("mode","Animation");
   await call("key", "0", "0", "x", "2");
   assert.equal((await json("list"))[0].tracks.x[0].value, 2);
   assert.equal((await json("seek", "100")).time, 100);

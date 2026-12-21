@@ -1,39 +1,26 @@
 # AnimationApp
 
-Trình biên tập motion manga chạy offline. Tách lớp bằng mask, đặt khớp, tạo chuyển động trên timeline và xuất MP4.
+An offline desktop editor for motion manga. Separate a drawing into layers, rig the character, time movement to a soundtrack and export an MP4.
 
-![Workspace của AnimationApp với lớp tóc, nhân vật mẫu và timeline](docs/images/workspace.png)
+[Download & install](docs/downloads.md) · [User guide](docs/guide.md) · [Build from source](docs/development.md) · [Contribute](CONTRIBUTING.md)
 
-## Installation
+![AnimationApp workspace with an illustrated character, layer controls and animation timeline](docs/images/workspace.png)
 
-Cần Git, Node.js 22.16 trở lên, Electron và FFmpeg có libx264 trong PATH. Dùng tài khoản có quyền truy cập repo.
+## Try your first scene
 
-```sh
-git clone https://github.com/Tabbythecoder/AnimationApp.git
-cd AnimationApp
-git submodule update --init upstream/stretchystudio
-```
+1. Open **Learn → Practice** to use the sample artwork, or drop an image onto **Home**.
+2. Select the image and choose **Character → New character**. Review the masks and move each pivot to its joint.
+3. Choose **Test animation** to preview the movement. Use **Apply animation** to write the keys to the timeline.
+4. Press **Ctrl+S** to save. Use **Export → Work Area MP4** to render a short test before exporting the full scene.
 
-### Linux
+[Character rigging](docs/character.md) · [Playback and export settings](docs/guide.md#playback-and-export)
 
-```sh
-./start
-```
+## Get the desktop preview
 
-### Windows
+Windows x64 and Linux x86_64 builds include Electron and FFmpeg. Public installers are pending. Check [GitHub Releases](https://github.com/Tabbythecoder/AnimationApp/releases) for availability or [run the editor from source](docs/development.md).
 
-Mở PowerShell trong thư mục dự án. Chạy Electron từ mã nguồn.
+## Project links
 
-```powershell
-electron .
-```
+[Changelog](CHANGELOG.md) · [Report a bug](https://github.com/Tabbythecoder/AnimationApp/issues/new/choose) · [Credits and licensing](THIRD_PARTY.md)
 
-Bản preview đã được kiểm tra trên Linux. Windows cần kiểm tra thêm giao diện và xuất video trên máy thật.
-
-## Bắt đầu
-
-Chọn **New Project** để tạo cảnh hoặc thả ảnh vào Home. Dùng **Learn → Practice** nếu muốn thử trên tranh mẫu. Nhấn **Ctrl+S** để lưu.
-
-![Home với các mẫu dự án và mục tiếp tục công việc](docs/images/home.png)
-
-[Hướng dẫn](docs/guide.md) · [Đóng góp](CONTRIBUTING.md) · [Thay đổi](CHANGELOG.md) · [Thành phần bên thứ ba](THIRD_PARTY.md)
+The original code and branding have no published license. See the third-party notices for component licenses.

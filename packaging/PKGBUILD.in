@@ -1,0 +1,14 @@
+pkgname=animationapp
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="Offline motion manga editor with integrated video export"
+arch=('x86_64')
+license=('LicenseRef-Proprietary' 'MIT' 'BSD-3-Clause' 'GPL-2.0-or-later')
+depends=('gtk3' 'nss' 'alsa-lib' 'libxss' 'libxtst' 'mesa' 'libxkbcommon' 'libnotify' 'xdg-utils')
+options=('!strip' '!debug')
+source=('layout.tar')
+sha256sums=('@HASH@')
+package() {
+  cp -R "$srcdir/usr" "$pkgdir/"
+  chmod 4755 "$pkgdir/usr/lib/animationapp/chrome-sandbox"
+}

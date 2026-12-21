@@ -1,11 +1,26 @@
-const { Worker } = require("node:worker_threads");
 const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
 const path = require("node:path"),
   fs = require("node:fs");
+// Preserve the existing desktop profile across the product name change.
+const packaged = app.isPackaged && path.basename(__dirname)==="app.asar";
+const appDir = packaged ? path.join(process.resourcesPath, "studio") : __dirname;
+const moduleAt = name => import(require("node:url").pathToFileURL(path.join(appDir,"src",name)).href);
+if(packaged && !app.commandLine.hasSwitch("user-data-dir")){
+  const profile=path.join(app.getPath("appData"),"motion-manga");
+  fs.mkdirSync(profile,{recursive:true});
+  app.setPath("userData",profile);
+}
+app.enableSandbox();
 let win;
 app.whenReady().then(async () => {
-  const { localStore } = await import("./live-store.js");
-  const { diskArchive } = await import("./desktop-archive.js");
+  const {ffmpeg,useMediaBinary}=await moduleAt("media.js");
+  if(packaged){
+    const binary=path.join(process.resourcesPath,"media",process.platform==="win32"?"ffmpeg.exe":"ffmpeg");
+    fs.accessSync(binary,fs.constants.X_OK);
+    useMediaBinary(binary);
+  }
+  const { localStore } = await moduleAt("live-store.js");
+  const { diskArchive } = await moduleAt("desktop-archive.js");
   const archive = diskArchive(path.join(app.getPath("userData"), "studio"));
   let store;
   const close = async () => {
@@ -13,14 +28,14 @@ app.whenReady().then(async () => {
     store = null;
     await old?.close();
   };
-  const { save } = await import("./backend.js");
-  const { validate } = await import("./engine.js");
+  const { save } = await moduleAt("backend.js");
+  const { validate } = await moduleAt("engine.js");
   win = new BrowserWindow({
     width: 1430,
     height: 920,
     minWidth: 920,
     minHeight: 620,
-    icon: require("electron").nativeImage.createFromPath(path.join(__dirname,"motion-manga.png")).resize({width:256}),
+    icon: require("electron").nativeImage.createFromPath(path.join(appDir,"motion-manga.png")).resize({width:256}),
     backgroundColor: "#191a1c",
     autoHideMenuBar: true,
     webPreferences: {
@@ -30,7 +45,7 @@ app.whenReady().then(async () => {
       backgroundThrottling: false,
     },
   });
-  const {catalog}=await import("./desktop-projects.js");
+  const {catalog}=await moduleAt("desktop-projects.js");
   const projects=catalog(path.join(app.getPath("userData"),"studio"),dialog,shell,win);
   win.webContents.on("will-prevent-unload",async event=>{
     const answer=dialog.showMessageBoxSync(win,{message:"Unsaved edits",detail:"Close without saving?",buttons:["Keep editing","Discard"],cancelId:0,defaultId:0});
@@ -39,24 +54,40 @@ app.whenReady().then(async () => {
   win.removeMenu();
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (ev) => ev.preventDefault());
+  const {exportQueue}=await moduleAt("export-queue.js");
+  const {probeEncoders}=await moduleAt("video-encoding.js");
+  let encoders;
+  const scan=()=>encoders??=probeEncoders().catch(error=>{encoders=null;throw error});
+  const queue=exportQueue(status=>{
+    if(!win.isDestroyed())win.webContents.send("export-progress",status);
+  });
+  win.on("close",event=>{
+    if(!queue.busy)return;
+    event.preventDefault();
+    dialog.showMessageBoxSync(win,{message:"Finish or cancel queued exports before closing."});
+  });
   ipcMain.handle("action", async (_, cmd, data) => {
     if (
       _.sender !== win.webContents ||
       _.senderFrame !== win.webContents.mainFrame
     )
       throw Error("Invalid sender");
+    if(cmd==="encoders")return scan();
+    if(cmd==="cancel-export")return queue.cancel(data);
+    if(cmd==="graphics")return app.getGPUFeatureStatus();
     if(cmd.startsWith("project-"))return projects(cmd.slice(8),data);
     if (cmd === "archive") return archive(data);
     if (cmd === "live-start") {
       await close();
-      store = await localStore();
+      store = await localStore(packaged ? path.join(app.getPath("userData"),"live") : undefined);
       return store.id;
     }
     if (cmd === "live-next") return store?.next();
     if (cmd === "live-write") return store?.write(data.name, data.data);
     if (cmd === "live-close") return close();
+    if (cmd === "ai" && packaged) throw Error("Use Import optimized layers instead.");
     if (cmd === "ai" || cmd === "parts") {
-      const { decompose, fromParts } = await import("./bridge.js");
+      const { decompose, fromParts } = await moduleAt("bridge.js");
       const r = await dialog.showOpenDialog(
         win,
         cmd === "ai"
@@ -74,7 +105,7 @@ app.whenReady().then(async () => {
         : fromParts(r.filePaths[0]);
     }
     if (cmd === "audio") {
-      const { soundtrack } = await import("./sound.js");
+      const { soundtrack } = await moduleAt("sound.js");
       const r = await dialog.showOpenDialog(win, {
         filters: [
           { name: "Audio", extensions: ["mp3", "wav", "m4a", "ogg", "flac"] },
@@ -93,17 +124,20 @@ app.whenReady().then(async () => {
       });
       if (!r.canceled) {
         if (cmd === "save") save(data, r.filePath);
-        else await new Promise((resolve, reject) => {
-          const worker = new Worker(path.join(__dirname, "render-worker.js"), { workerData: { project: data, path: r.filePath, draft: cmd === "draft" } });
-          worker.once("error", reject);
-          worker.once("message", resolve);
-          worker.once("exit", code => { if (code) reject(Error("Render worker stopped")) });
-        });
+        else {
+          const {exportEncoder,exportPreset,exportArea,...project}=data;
+          const options={preset:exportPreset,workArea:!!exportArea};
+          if(exportEncoder&&exportEncoder!=="CPU"){
+            if(!(await scan()).includes(exportEncoder))throw Error("Unavailable encoder. Select CPU in Settings.");
+            options.encoder=exportEncoder;
+          }
+          return queue.enqueue(project,r.filePath,cmd==="draft",options);
+        }
         return r.filePath;
       }
     }
   });
   win.on("closed", () => close().catch(console.error));
-  await win.loadFile(path.join(__dirname, "index.html"));
-});
+  await win.loadFile(path.join(appDir, "index.html"));
+}).catch(error=>{dialog.showErrorBox("AnimationApp",error.message);app.quit()});
 app.on("window-all-closed", () => app.quit());

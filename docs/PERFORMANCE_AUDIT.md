@@ -1,0 +1,39 @@
+# Kiểm tra hiệu năng đợt P0
+
+Mốc gốc là bddd231, Linux x64, phiên bản 0.7.0-preview.1. Phạm vi đã đo gồm dựng ảnh CPU, xuất MP4 và vẽ Canvas 2D có Puppet Pin.
+
+## Đường đi của khung hình
+
+- Trong ui.js, playback dùng requestAnimationFrame và giới hạn tốc độ theo tùy chọn. draw gọi framePose trong engine.js để nội suy, ghép bind và tính ma trận thế giới qua Stretchy Studio. composite.js xây dựng drawList, gồm lớp con, mask theo thời gian, mesh, pin, matte và các mẫu motion blur. Đây là đường dựng pose. Cần đo riêng thao tác kéo IK.
+- imageFor giữ ảnh theo nguồn. pinnedImage biến dạng vùng ảnh trên CPU. canvas-stage.js ghép Canvas 2D và giữ phần đầu danh sách lệnh vẽ ổn định. preview.js dùng WebGL2 khi khả dụng cho khung xem layer. Việc này chưa chứng minh toàn bộ scene được dựng trên GPU.
+- main.cjs gửi project sang render-worker.js, qua backend.js tới encode trong renderer.js. renderFrames tạo các khung theo FPS, cache ảnh trong danh sách đang dùng và một nền. FFmpeg nhận RGBA qua stdin, tiến trình duy trì trong suốt video. Lệnh ghi đợi callback trước khi bộ đệm được dùng lại. Chưa có hàng đợi nhiều khung.
+- Trước đợt này, pixels.js gọi FFmpeg và dùng tệp tạm cho mỗi lần giải mã nguồn mới. Không thấy giải mã lại mọi PNG trên từng khung ở hai ca thử. Khi lớp ẩn rồi hiện, ảnh có thể bị loại khỏi Map và cần giải mã lại.
+
+## Chỗ đã sửa
+
+| Nguyên nhân | Tệp | Xử lý và giới hạn |
+|---|---|---|
+| Khởi chạy FFmpeg cho từng PNG ở khung đầu | renderer.js | Dùng zlib của Node, kiểm CRC và chiều dài, lọc ngược các dòng PNG 8-bit RGBA đơn giản, tối đa 16.777.216 pixel. Ảnh khác và runtime thiếu crc32 dùng đường cũ. |
+| Giữ nhiều vùng trong suốt và sao chép cả ảnh khi có pin | renderer.js, deformation.js | Lưu vùng alpha khi diện tích dưới 80% ảnh. Lấy mẫu ở hệ tọa độ gốc cho mesh và matte. Vùng pin chừa biên theo độ dịch và nội suy song tuyến tính. Vẫn giải mã toàn ảnh lần đầu. |
+| Tạo canvas và đọc lại ảnh nguồn mỗi lượt vẽ | ui.js | Tái dùng bề mặt theo thứ tự vẽ với Image bất biến. Khôi phục vùng sạch trước mỗi warp. Hạn mức 64 MiB tính theo RGBA của canvas và hai vùng pixel, chưa gồm chi phí trình duyệt. Dùng đường cũ cho canvas khả biến, preview riêng của lớp được chọn hoặc khi vượt ngân sách. |
+
+FFmpeg đóng gói liệt kê libx264 và libx265, chưa có encoder GPU tương ứng. Sandbox không có /dev/dri. Chưa xác nhận phần cứng Electron trên desktop. Xem [kết quả](PERFORMANCE_RESULTS.md) và [việc tiếp theo](PERFORMANCE_ROADMAP.md).
+
+## Đợt 2
+
+renderer.js trước đây sao chép cả nền dù khung đứng yên. Nay chỉ đọc lại buffer nếu commonPrefix bao phủ trọn hai danh sách và fade giống nhau. Vẫn đánh giá drawList, giữ nguyên số lần gửi FFmpeg, chờ ghi xong mới thay đổi buffer. Pin, matte, clip và lệnh dynamic bị loại theo sameDraw. tests/quality.mjs đối chiếu với full redraw, tests/perf/stream.mjs đo RGBA và MP4.
+
+home.js thêm Auto, 33% và 12,5% vào cài đặt hiện có. ui.js đo thời gian draw đồng bộ khi phát. Auto hạ một mức sau 5 lần liên tiếp vượt 105% ngân sách, tăng sau 90 lần dưới 40%, nghỉ một giây sau mỗi lần đổi. Masking và khi dừng Auto giữ độ phân giải đầy đủ. Mặc định vẫn là 100%. Chưa đo độ trễ GPU hay cập nhật khi kéo đối tượng.
+
+## Đợt 3 · #9
+
+- renderer.js từng bỏ ảnh ngay khi ra khỏi danh sách lệnh vẽ. Với mask luân phiên, ảnh cũ phải giải mã lại mỗi khi quay về. Giữ tối đa 128 ảnh tạm ẩn theo thứ tự sử dụng, giới hạn 16 MiB dữ liệu RGBA ngoài các lớp đang dùng. Giải phóng khi kết thúc lượt xuất. Ảnh vượt ngân sách được bỏ ngay khi ẩn. Bộ nhớ tổng có thể tăng ở cảnh nhiều nguồn khác nhau. tests/quality.mjs kiểm tra pixel, số lần giải mã và loại ảnh cũ.
+- composite.js từng duyệt danh sách lớp cho từng matte. Tạo Map khi gặp matte đầu tiên, giới hạn trong lần gọi drawList hiện tại để tránh giữ liên kết cũ sau chỉnh sửa. tests/perf/reuse.mjs đo riêng chi phí lập danh sách.
+
+## Đợt 4 · #11
+
+- renderer.js dùng giới hạn vùng ghép từ khung trước để khôi phục phần nền bị che. Dựng lại toàn bộ tiền cảnh theo thứ tự cũ. Nếu thay nền hoặc fade toàn màn hình thì giữ đường đầy đủ. animation.js dùng tìm kiếm nhị phân trên maskKeys được kiểm tra thứ tự khi mở.
+- canvas-stage.js giữ các khung trong RAM theo giới hạn riêng, mặc định tắt. Kiểm tra ma trận viewport và từng lệnh vẽ, dùng ID yếu cho ảnh và bỏ qua pin, clip, matte, ảnh đang sửa. Giới hạn là ước tính, chưa gồm chi phí driver. ui.js chỉ duyệt các hàng timeline nhìn thấy. preview.js đếm lượt tải texture và vẽ của khung xem layer.
+- mask-jobs.js phân phối yêu cầu độc lập cho tối đa hai Worker. Cùng canvas luôn chờ thao tác trước. Khi Worker lỗi, đọc lại pixel vì vùng nhớ cũ có thể đã chuyển đi.
+- main.cjs và export-queue.js xếp snapshot từ IPC, một tác vụ chạy và tối đa ba chờ. render-worker.js truyền tín hiệu hủy cho renderer.js. backend.js kiểm tra tệp tạm trước khi đổi tên. preload.cjs chỉ chuyển sự kiện trạng thái cho export-panel.js.
+- video-encoding.js liệt kê encoder rồi thử mã hóa ba khung thật bằng FFmpeg đang dùng. home.js và library.js lưu cài đặt trên máy. CPU mặc định, không tự đổi encoder. Các thử nghiệm tài nguyên, độ trễ và giới hạn được ghi ở PERFORMANCE_RESULTS.md.

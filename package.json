@@ -2,10 +2,18 @@
   "name": "motion-manga",
   "version": "0.7.0-preview.1",
   "main": "main.cjs",
+  "desktopName": "animationapp.desktop",
   "type": "module",
   "scripts": {
-    "test": "node test.mjs && node tests/projects.mjs && node tests/quality.mjs && node tests/advanced.mjs && node tests/live.mjs && bash tests/manual.sh",
-    "start": "./start",
-    "build": "./package.sh"
-  }
+    "test": "node test.mjs && node tests/projects.mjs && node tests/quality.mjs && node tests/queue.mjs && node tests/advanced.mjs && node tests/live.mjs && bash tests/manual.sh",
+    "start": "electron .",
+    "prebuild": "node packaging/icons.mjs",
+    "build": "electron-builder --config packaging/builder.cjs --publish never --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "description": "Offline motion manga editor",
+  "author": "AnimationApp"
 }

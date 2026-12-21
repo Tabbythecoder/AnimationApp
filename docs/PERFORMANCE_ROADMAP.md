@@ -1,0 +1,34 @@
+# Lộ trình hiệu năng
+
+## P0 còn lại
+
+1. Đo playback và scrub trên Electron với 50, 100, 200, 500, 1000 lớp. Tách thời gian tính pose, vẽ, UI, chờ hiển thị và GC. Ghi p95, p99, khung rơi, RAM và backend thực.
+2. Đo project dài nhiều ảnh khác nhau, cả PNG có metadata, pin sát mép, 4K, camera và audio. Theo dõi bộ nhớ khi mở đóng lặp lại. Chỉ mở rộng crop sang preview sau khi xác nhận hệ tọa độ mask, pin, mesh và pivot.
+3. Đo tỷ lệ tái dùng nền trong canvas-stage.js và renderer.js. Xem xét cache dải tĩnh, giới hạn ảnh khi đổi cảnh và đo thêm khi ảnh ẩn vượt ngân sách 16 MiB.
+4. Đo Auto trên Electron thật, kiểm tra pan và zoom khi đổi mức, đánh giá preview lúc kéo và scrub.
+5. Đo riêng raster, ghi pipe, encode. Đo lại tổng xuất và RSS khi máy rảnh. Hai buffer chưa cho lợi ích. Thử encoder bằng clip thật khi có phần cứng và FFmpeg phù hợp.
+
+## P1 và P2
+
+Đo DOM timeline trước khi ảo hóa. Sau đó đánh giá dirty redraw, cache RAM, worker pool, ma trận và tái sử dụng frame tĩnh trên preview. GPU batching, mesh GPU, cache đĩa, export nền, hàng đợi và settings chờ số đo. Chưa có kết luận về 60 FPS.
+
+## Kiểm kê 16 phase sau đợt 4
+
+| Phase | Phạm vi đã triển khai | Việc còn lại |
+|---|---|---|
+| 01 | Đo p50/p95/p99 trong benchmark, overlay và thời gian pipe | Long task, CPU và RSS cả cây, dropped frames |
+| 02 | Crop, chia sẻ ảnh theo nguồn, cache ảnh ẩn | Đo 4K riêng, giới hạn texture |
+| 03 | Khôi phục vùng nền bị che trên CPU | Cache dải tĩnh xen kẽ, phụ thuộc nhóm |
+| 04 | WebGL2 cho preview layer, thống kê upload/draw, phục hồi context | Đo GPU thật, đánh giá batching và mesh |
+| 05 | Map matte, tìm nhị phân key mask | Profile pose, IK, phân bổ tạm |
+| 06 | Hàng timeline và danh sách layer theo viewport | Đo scrub, tái sử dụng DOM |
+| 07 | LRU RAM có giới hạn, kiểm tra lệnh vẽ, clear | Pre-render, thanh trạng thái, đánh giá cache đĩa |
+| 08 | Auto khi phát, trả Full khi dừng | Kéo và scrub thích ứng |
+| 09 | Pool Worker cho mask, truyền buffer, fallback | Hủy chuẩn bị frame cũ và đo OffscreenCanvas |
+| 10 | Raw stream, backpressure, đo pipe | Tách chi phí encoder và giảm RSS |
+| 11 | Thử encoder thực, chọn khả dụng, thử lại CPU | Kiểm chứng driver GPU và lựa chọn tự động theo tốc độ |
+| 12 | Draft, Fast, Balanced, High Quality và Master x264 | Tùy chọn bitrate, định dạng và audio chi tiết |
+| 13 | Khung tĩnh và giữ key khi lệnh vẽ khớp | Đo thêm clip 30 giây, composition lồng |
+| 14 | Hàng đợi, tiến độ, hủy, Work Area, snapshot | Mở thư mục từ hàng đợi, thử lỗi đĩa đầy |
+| 15 | Cài đặt cache, worker, overlay và trạng thái Electron | Ngân sách GPU, quản lý cache đĩa |
+| 16 | So sánh hash, audio, timing, CPU, Zen và Electron | Đủ ma trận A–G, GPU và máy Windows thật |

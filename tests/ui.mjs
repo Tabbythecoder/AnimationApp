@@ -84,7 +84,7 @@ await click("menus", "Edit");
 await click("popup", "Undo   Ctrl+Z");
 console.log("UI event smoke passed");
 
-import { project, layer } from "../engine.js";
+import { project, layer } from "../src/engine.js";
 const p = project(2, 2);
 p.layers.push({ ...layer("Art", 1, 1), src: "data:image/png;base64,AAAA", box: { x: 0, y: 0, width: 2, height: 2 } });
 const editor = runEditor({ action: async cmd => cmd === "open" ? p : null });

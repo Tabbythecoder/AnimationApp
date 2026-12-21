@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-import { readProject, writeProject, isPortable } from "./project-files.js";
-import { inspect, traceRegion, checkPath, align, propose, flatten } from "./outline.js";
-import { soundtrack } from "./sound.js";
-import { syncBeats } from "./rhythm.js";
-import { fromParts, decompose } from "./bridge.js";
-import { suggestion, warning, checkLocks } from "./rigging.js";
-import { externalMask } from "./pixels.js";
-import { copyState } from "./raster-data.js";
+import { readProject, writeProject, isPortable } from "./src/project-files.js";
+import { inspect, traceRegion, checkPath, align, propose, flatten } from "./src/outline.js";
+import { soundtrack } from "./src/sound.js";
+import { syncBeats } from "./src/rhythm.js";
+import { fromParts, decompose } from "./src/bridge.js";
+import { suggestion, warning, checkLocks } from "./src/rigging.js";
+import { externalMask } from "./src/pixels.js";
+import { copyState } from "./src/raster-data.js";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -21,13 +21,13 @@ import {
   point,
   preset,
   validate,
-} from "./engine.js";
-import { add, raster, render, save } from "./backend.js";
+} from "./src/engine.js";
+import { add, raster, render, save } from "./src/backend.js";
 const [cmd, file, ...args] = process.argv.slice(2);
 const [index, a, b, c, d] = args;
 async function run() {
   if (cmd === "live")
-    return (await import("./live-client.js")).live(process.argv.slice(3));
+    return (await import("./src/live-client.js")).live(process.argv.slice(3));
   if (!file || cmd === "help")
     return console.log(`manga COMMAND PROJECT [ARGS]
 live help    Control the running app
@@ -42,7 +42,7 @@ split INDEX NAME '[[x,y],[x,y],[x,y]]' | clone INDEX DX DY POLYGON_JSON
 key INDEX MS PROPERTY VALUE [EASING] | ease INDEX MS PROPERTY EASING
 preset INDEX MS Hair|Blink|Breath|Beat|Head|Hand|Cloth|Sweat|Tear|Pan|Zoom|Parallax|Anticipation|Follow-through [BPM] | settings DURATION_MS FPS HEIGHT
 draft video.mp4 | preview frame.png [MS] | render video.mp4 [audio] | save copy.json | portable NEW_FOLDER
-Use camera as INDEX for camera keys. Mutations save automatically.`);
+Use @LAYER_ID for a stable layer reference. Use camera as INDEX for camera keys. Mutations save automatically.`);
   if (cmd === "ai" || cmd === "parts") {
     if (!index || fs.existsSync(file))
       throw Error("Provide a new project path and source");
@@ -59,7 +59,7 @@ Use camera as INDEX for camera keys. Mutations save automatically.`);
       : readProject(file);
   const before = p && p.layers.some(l=>l.locked||l.shapeLock) && copyState(p);
   function get(i) {
-    const n = i === "camera" ? p.camera : p.layers[Number(i)];
+    const n = i === "camera" ? p.camera : String(i).startsWith("@") ? p.layers.find(n=>n.id===i.slice(1)) : p.layers[Number(i)];
     if (!n) throw Error("Unknown layer " + i);
     return n;
   }
@@ -176,8 +176,9 @@ Use camera as INDEX for camera keys. Mutations save automatically.`);
       l.original ??= { src: l.src, box: l.box };
       Object.assign(l, base);
       delete l.curve; delete l.draftCurve; delete l.maskPartner; delete l.selection; delete l.editMask;
+      const position=p.layers.indexOf(l);
       if (!clone)
-        p.layers.splice(+index, 0, {
+        p.layers.splice(position, 0, {
           ...copyState(l),
           ...part,
           curve:curve?{points:curve.points,subtract:false}:undefined,
@@ -186,7 +187,7 @@ Use camera as INDEX for camera keys. Mutations save automatically.`);
           name: a,
           maskPartner: l.id,
         });
-      if (!clone) l.maskPartner = p.layers[+index].id;
+      if (!clone) l.maskPartner = p.layers[position].id;
       break;
     }
     case "key":

@@ -1,5 +1,5 @@
 // Run with node --expose-gc tests/perf/wand.mjs. The input buffer is excluded.
-import { region } from "../../masks.js";
+import { region } from "../../src/masks.js";
 const w=3840,h=2160;
 const data=new Uint8ClampedArray(w*h*4);
 for(const kind of ["point","page","ink"]){

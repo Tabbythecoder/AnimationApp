@@ -1,16 +1,18 @@
+import {checkOutline} from "../src/character-data.js";
+import {createCharacter,proposeRig,applyJoints,trial,animatePart} from "../src/character.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {project,layer,key,validate,pose} from "../engine.js";
-import {writeProject,readProject,relink} from "../project-files.js";
-import {catalog} from "../desktop-projects.js";
-import {precompose,splitTime,stretch,copyKeys,pasteKeys,captureMask} from "../animation.js";
-import {drawList} from "../composite.js";
-import {renderFrames} from "../renderer.js";
-import {warp,displacement} from "../deformation.js";
-import {png} from "../pixels.js";
+import {project,layer,key,validate,pose} from "../src/engine.js";
+import {writeProject,readProject,relink} from "../src/project-files.js";
+import {catalog} from "../src/desktop-projects.js";
+import {precompose,splitTime,stretch,copyKeys,pasteKeys,captureMask} from "../src/animation.js";
+import {drawList} from "../src/composite.js";
+import {renderFrames} from "../src/renderer.js";
+import {warp,displacement} from "../src/deformation.js";
+import {png} from "../src/pixels.js";
 const data=(r,a=255)=>"data:image/png;base64,"+png({w:8,h:8,data:Buffer.alloc(256,Buffer.from([r,10,50,a]))}).toString("base64");
 function fixture(){
   const p=project(8,8);p.name="Motion";p.fps=24;p.background="#ffffff";
@@ -98,4 +100,70 @@ test("Blend, matte, inversion, pin displacement, blur and camera depth reach ren
   n.depth=.5;key(p.camera,0,"x",2);assert.equal(pose(p,n,0).m[4],3);
   n.blur=true;key(n,0,"x",0);key(n,1000,"x",5);
   assert.equal(drawList(p,500).filter(op=>op.layer===n).length,4);
+});
+test("Recovery keeps the good backup through the first save, even with a missing manifest",async t=>{
+  const dir=temp(t),file=path.join(dir,"scene.json");
+  const desk=catalog(dir,{showMessageBox:async()=>({response:1})},null,null);
+  writeProject(fixture(),file,true);
+  writeProject({...fixture(),name:"Second"},file,true);
+  fs.writeFileSync(file,"{");
+  const recovered=await desk("drop",{file});
+  assert.equal(recovered.project.name,"Motion");
+  await desk("save",{...recovered.item,project:{...recovered.project,name:"Restored"}});
+  assert.equal(readProject(file+".bak").name,"Motion");
+  assert.equal(readProject(file).name,"Restored");
+  const reopened=await desk("open",recovered.item);
+  await desk("save",{...reopened.item,project:fixture()});
+  assert.equal(readProject(file+".bak").name,"Restored");
+  fs.unlinkSync(file);
+  const missing=await desk("open",reopened.item);
+  assert.equal(missing.project.name,"Restored");
+  assert.equal(missing.item.portable,true);
+  await desk("save",{...missing.item,project:missing.project});
+  assert.ok(fs.readFileSync(file,"utf8").includes("$media"));
+});
+
+
+test("Character IDs, proposed masks and rig survive portable saves without changing older scenes",t=>{
+  const dir=temp(t),p=fixture(),base=p.layers[0];
+  writeProject(p,dir,true);
+  assert.equal(readProject(dir).characters,undefined);
+  const c=createCharacter(p,base.id,"A");
+  c.src=base.src;
+  c.parts.push({id:"part",name:"Hair",role:"Front Hair",mask:data(120),enabled:true,
+    points:[[0,0],[6,0],[6,6]],pivot:[2,3],box:base.box});
+  writeProject(p,dir,true);
+  assert.deepEqual(readProject(dir).characters,p.characters);
+  assert.throws(()=>checkOutline([[1,2],[1,5],[6,NaN]]));
+  assert.throws(()=>validate({...p,characters:[c,c]}));
+  assert.throws(()=>validate({...p,characters:[{...c,parts:[{...c.parts[0],mask:"invalid"}]}]}));
+  assert.deepEqual(readProject(dir).characters,p.characters);
+});
+
+test("Bent arm keeps approved elbow, rejects cycles, cross-character parents and overlapping keys",()=>{
+  const p=fixture(),base=p.layers[0];
+  const c=createCharacter(p,base.id,"A"),other=createCharacter(p,base.id,"B");
+  const make=(role,x,y,owner=c)=>({...base,...layer(role,x,y),role,characterId:owner.id});
+  const hand=make("Hand Left",6,6),lower=make("Forearm Left",2,6);
+  const upper=make("Upper Arm Left",2,1),b=make("Head",5,5,other);
+  p.layers.unshift(hand,lower,upper,b);
+  const initial=JSON.stringify(b);
+  assert.throws(()=>proposeRig(p,c,[{id:lower.id,parent:b.id}]),/parent/);
+  assert.throws(()=>proposeRig(p,c,[{id:upper.id,parent:hand.id}]),/cycle/);
+  const before=pose(p,hand,0).m;
+  c.rig=proposeRig(p,c,[{id:lower.id,pivot:[2,5]}]);
+  const preview=trial(p,c,{id:lower.id,angle:20},0);
+  assert.equal(preview.copy.layers[1].tracks.rotation.length,3);
+  assert.equal(lower.tracks.rotation,undefined);
+  applyJoints(p,c,0);
+  assert.equal(hand.parent,lower.id);
+  assert.equal(lower.parent,upper.id);
+  assert.deepEqual([lower.px,lower.py],[2,5]);
+  assert.deepEqual(pose(p,hand,0).m,before);
+  animatePart(p,c,{id:lower.id,angle:20},0);
+  assert.deepEqual(lower.tracks,preview.copy.layers[1].tracks);
+  assert.throws(()=>animatePart(p,c,{id:lower.id},200),/overlap/);
+  assert.throws(()=>animatePart(p,c,{id:b.id},0));
+  assert.equal(JSON.stringify(b),initial);
+  validate(p);
 });

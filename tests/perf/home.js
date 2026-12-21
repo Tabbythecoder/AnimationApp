@@ -30,6 +30,10 @@ download("result-reopened.json",expected);
 await click("menus","Home");
 await click("home","Settings");edit("Preview FPS",24,"home");
 check(JSON.parse(localStorage.getItem("studio.settings")).limit===24,"Settings persisted");
+for(const resolution of [0,12.5,33,100]){
+  edit("Preview size",resolution,"home");
+  check(JSON.parse(localStorage.getItem("studio.settings")).resolution===resolution,"Preview size "+resolution);
+}
 await click("home","Projects");await at(()=>!!document.querySelector(".recent>button"),"Projects");
 const projectMenu=()=>document.querySelector(".recent .more").click();
 projectMenu();
@@ -82,3 +86,12 @@ await save();await goHome();
 await drop(new File([expected],"Chapter.json",{type:"application/json"}));await loaded();
 check(JSON.stringify(p)===expected&&dirty(),"Drop JSON");
 result.launcher=true;
+
+const originalEntry=await save();
+const concurrent=await library("open",originalEntry);
+concurrent.project.name="Newer edit";
+const savedElsewhere=await library("save",{...originalEntry,project:concurrent.project});
+check(savedElsewhere.modified>originalEntry.modified,"Monotonic save timestamp");
+const rejected=await save().then(()=>false,e=>e.message.includes("another tab"));
+check(rejected&&(await library("open",originalEntry)).project.name==="Newer edit","Stale save");
+result.conflict=true;

@@ -72,8 +72,21 @@ await maskButton("Clean");
 const run=surface({width:p.w,height:p.h});
 run.drawImage(await decoded(current().selection),0,0);
 run.fillRect(40,40,2,2);run.clearRect(152,152,2,2);
-result.worker=await filterMask("Clean",run,[9]);
+const fallback=surface({width:p.w,height:p.h});
+fallback.drawImage(run.canvas,0,0);
+const originalWorker=window.Worker;
+try{
+  window.Worker=undefined;
+  check(!await filterMask("Clean",fallback,[9]),"Expected fallback");
+}finally{window.Worker=originalWorker}
+const concurrent=Array.from({length:3},()=>{
+  const c=surface(run.canvas);c.drawImage(run.canvas,0,0);return c;
+});
+const jobs=await Promise.all([run,...concurrent].map(c=>filterMask("Clean",c,[9])));
+result.worker=jobs.every(Boolean);
+check(concurrent.every(c=>c.canvas.toDataURL()===fallback.canvas.toDataURL()),"Worker queue differs");
 check(result.worker,"Expected real worker");
+check(fallback.canvas.toDataURL()===run.canvas.toDataURL(),"Worker and fallback disagree");
 check(rgba(run.canvas,40,40)[3]===0&&rgba(run.canvas,152,152)[3]===255,"Hole cleanup");
 await maskButton("Clear");
 await maskButton("Wand");
