@@ -20,7 +20,7 @@ Use **Ctrl+S** to save or **Ctrl+Shift+S** to save a copy. Desktop folder projec
 
 ## Playback and export
 
-Under **Settings → Performance**, set **Preview size** to **Auto** for dense scenes. Playback can drop to a lower resolution and returns to full size when paused. Masking stays at full resolution. Export size and frame rate are independent.
+Under **Settings → Performance**, set **Preview size** to **Auto** for dense scenes. Playback and timeline scrubbing can drop to a lower resolution. Pause playback or release the pointer to restore full size. Masking stays at full resolution. Export size and frame rate are independent.
 
 **RAM preview (MiB)** starts at zero. Raise it for repeated playback and use **Clear cache** to release saved frames. **Mask workers** supports one or two workers. The performance overlay reports drawing time and estimated cache use. WebGL statistics apply to Layer Preview.
 

@@ -49,3 +49,9 @@ home.js thêm Auto, 33% và 12,5% vào cài đặt hiện có. ui.js đo thời 
 - mask-jobs.js phân phối yêu cầu độc lập cho tối đa hai Worker. Cùng canvas luôn chờ thao tác trước. Khi Worker lỗi, đọc lại pixel vì vùng nhớ cũ có thể đã chuyển đi.
 - main.cjs và export-queue.js xếp snapshot từ IPC, một tác vụ chạy và tối đa ba chờ. render-worker.js truyền tín hiệu hủy cho renderer.js. backend.js kiểm tra tệp tạm trước khi đổi tên. preload.cjs chỉ chuyển sự kiện trạng thái cho export-panel.js.
 - video-encoding.js liệt kê encoder rồi thử mã hóa ba khung thật bằng FFmpeg đang dùng. home.js và library.js lưu cài đặt trên máy. CPU mặc định, không tự đổi encoder. Các thử nghiệm tài nguyên, độ trễ và giới hạn được ghi ở PERFORMANCE_RESULTS.md.
+
+## Interactive frame pacing · #21
+
+Resetting the frame limiter on every draw discarded the remainder between monitor refresh and the selected FPS. At high refresh rates a 60 FPS cap could yield only 48 draws per second. The playback loop in src/ui.js advances a fractional deadline and resets after a long stall. The project clock remains based on elapsed time.
+
+Timeline pointer events previously performed a full synchronous draw for each sample. The editor now snapshots snap targets, keeps the latest position and schedules one paint per animation frame. Auto adjusts the preview during slow scrubs. Release, cancellation and window blur clear pending work and restore the paused preview. Masking stays at full resolution.

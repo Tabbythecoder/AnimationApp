@@ -824,7 +824,7 @@ function toggle(k, v) {
 }
 // Auto uses draw cost, excluding idle time between scheduled frames.
 const previewScales=[1,.75,.5,1/3,.25,.125];
-let previewLevel=0,monitorLayers=0,monitorText="";
+let scrubbing=false,previewLevel=0,monitorLayers=0,monitorText="";
 function playbackStats(){
   let start,frames=0,samples=[];
   return (now,cost)=>{
@@ -865,7 +865,7 @@ function playback() {
   if (!play) return;
   const [from,to]=p.workArea||[0,p.duration];
   if(t<from||t>=to)t=from;
-  let last=-Infinity;
+  let deadline;
   const start = performance.now() - t,
     token = ++loopId;
   if (p.audio) {
@@ -878,8 +878,11 @@ function playback() {
   }
   function tick(now) {
     if (!play || token !== loopId) return;
-    if(now-last<1000/prefs.limit-1){requestAnimationFrame(tick);return}
-    last=now;
+    // Keep fractional frame time when display refresh is not a multiple of the cap.
+    const interval=1000/prefs.limit;
+    deadline??=now;
+    if(now<deadline-1){requestAnimationFrame(tick);return}
+    deadline=now-deadline>=interval?now+interval:deadline+interval;
     const prev = t;
     t=from+Math.max(0,Math.round(now-start)-from)%(to-from);
     if (
@@ -2255,7 +2258,7 @@ function drawFrame(frameTime) {
   }
   if(!points.length)draftContext=null;
   const auto=prefs.resolution===0;
-  const ratio=mode==="Masking"?1:auto?(play?previewScales[previewLevel]:1):prefs.resolution/100;
+  const ratio=mode==="Masking"?1:auto?(play||scrubbing?previewScales[previewLevel]:1):prefs.resolution/100;
   const unit=auto||prefs.resolution===12.5||prefs.resolution===33?ratio:1;
   const w=Math.round($("primary").clientWidth*ratio),h=Math.round($("primary").clientHeight*ratio);
   if (view.width !== w) view.width = w;
@@ -2616,29 +2619,44 @@ timeline.onpointerdown = (e) => {
       return;
     }
   }
-  const seek = (e) => {
-    const x = e.clientX - timeline.getBoundingClientRect().left;
-    const raw = Math.max(
-      0,
-      Math.min(p.duration, ((x - 145) * p.duration) / (timeline.width - 155)),
-    );
-    const near = Object.values(current()?.tracks || {})
-      .flat()
-      .find(
-        (k) =>
-          Math.abs(k.time - raw) < (6 * p.duration) / (timeline.width - 155),
-      );
-    const marker=p.markers?.find(m=>Math.abs(m.time-raw)<6*p.duration/(timeline.width-155));
-    t = prefs.timelineSnap?(marker?.time??near?.time??Math.round(raw)):Math.round(raw);
-    draw();
+  // Snapshot snap targets once per drag and paint only the latest pointer sample.
+  const snaps=prefs.timelineSnap?Object.values(current()?.tracks||{}).flat():null;
+  const adapt=previewController();
+  const seek = x => {
+    const width=Math.max(1,timeline.width-155);
+    const raw=Math.max(0,Math.min(p.duration,
+      (x-timeline.getBoundingClientRect().left-145)*p.duration/width));
+    const close=k=>Math.abs(k.time-raw)<6*p.duration/width;
+    const snap=snaps&&(p.markers?.find(close)??snaps.find(close));
+    t=snap?.time??Math.round(raw);
   };
-  seek(e);
-  window.onpointermove = seek;
-  window.onpointerup = () => {
-    window.onpointermove = null;
-    window.onpointerup = null;
+  let request=null,latest=e.clientX;
+  rangeJob++;
+  previewLevel=0;
+  seek(latest);
+  draw();
+  window.onpointermove = ev => {
+    latest=ev.clientX;
+    request??=requestAnimationFrame(now=>{
+      request=null;
+      seek(latest);
+      scrubbing=true;
+      const start=performance.now();
+      draw();
+      if(prefs.resolution===0&&mode!=="Masking")adapt(performance.now()-start,now);
+    });
+  };
+  const finish = ev => {
+    if(request!==null)cancelAnimationFrame(request);
+    window.removeEventListener("blur",finish);
+    window.onpointermove=window.onpointerup=window.onpointercancel=null;
+    scrubbing=false;
+    previewLevel=0;
+    seek(ev?.type==="pointerup"?ev.clientX:latest);
     refresh();
   };
+  window.onpointerup=window.onpointercancel=finish;
+  window.addEventListener("blur",finish);
 };
 function eventPoint(e,canvas=view){
   if(e.clientX==null||!canvas.getBoundingClientRect)return [e.offsetX,e.offsetY];
