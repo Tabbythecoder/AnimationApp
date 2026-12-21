@@ -290,3 +290,32 @@ test("Work area uses original times and stops at the exclusive end",()=>{
   const range=Array.from(renderFrames(p,null,false,read,true,[300,700]),f=>Buffer.from(f.data));
   assert.deepEqual(range,all.slice(3,7));
 });
+
+test("A static nested prefix remains valid only while every clip is unchanged",async()=>{
+  const {commonPrefix}=await import("../src/composite.js");
+  const p=project(64,36),outer=layer("Outer",0,0),inner=layer("Inner",0,0);
+  const still=layer("Drawing",0,0),title=layer("Title",0,0);
+  p.height=36;p.duration=1000;p.fps=10;
+  p.layers.push(title,outer);
+  outer.comp=project(48,34);outer.comp.layers.push(inner);
+  inner.comp=project(32,30);inner.comp.layers.push(still);
+  title.src="data:image/png;base64,AQ==";
+  still.src="data:image/png;base64,AA==";
+  key(title,0,"y",0,"linear");key(title,1000,"y",20);
+  const start=drawList(p,0);
+  assert.equal(commonPrefix(start,drawList(p,100)),1);
+  inner.comp.w--;
+  assert.equal(commonPrefix(start,drawList(p,0)),0);
+  inner.comp.w++;
+  for(const [n,d] of [[outer,10],[still,-10]]){
+    key(n,0,"x",0,"linear");key(n,400,"x",0,"linear");key(n,800,"x",d);
+  }
+  const moved=drawList(p,800);
+  assert.deepEqual(start[0].m,moved[0].m);
+  assert.equal(commonPrefix(start,moved),0);
+  const read=([id])=>({w:64,h:36,data:Buffer.alloc(64*36*4,id?64:185)});
+  const run=cache=>Array.from(renderFrames(p,null,false,read,cache),f=>Buffer.from(f.data));
+  const frames=run(true);
+  assert.deepEqual(frames,run(false));
+  assert.notDeepEqual(frames[0],frames[8]);
+});

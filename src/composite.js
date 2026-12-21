@@ -57,9 +57,20 @@ export function drawList(p,t,at=framePose(p,t),editing=null){
   }
   return list;
 }
+// A parent may move while a child's inverse translation holds it in place.
+// Compare every clip in world space, independently of the child's transform.
+function sameClips(a,b){
+  if(a===b)return true;
+  if(!a||!b||a.length!==b.length)return false;
+  for(let i=0;i<a.length;i++){
+    const x=a[i],y=b[i];
+    if(x.w!==y.w||x.h!==y.h||!x.m.every((v,j)=>v===y.m[j]))return false;
+  }
+  return true;
+}
 export function sameDraw(a, b) {
-  return a.blend===b.blend&&!a.pin&&!b.pin&&!a.matte&&!b.matte&&!a.clips&&!b.clips&&!a.dynamic && !b.dynamic && a.image === b.image && a.src === b.src && a.alpha === b.alpha &&
-    a.m.every((v, i) => v === b.m[i]) &&
+  return a.blend===b.blend&&!a.pin&&!b.pin&&!a.matte&&!b.matte&&!a.dynamic && !b.dynamic && a.image === b.image && a.src === b.src && a.alpha === b.alpha &&
+    a.m.every((v, i) => v === b.m[i]) && sameClips(a.clips,b.clips) &&
     (a.rows === b.rows || !!(a.rows && b.rows && a.rows.length === b.rows.length &&
       a.rows.every(([x,y], i) => x === b.rows[i][0] && y === b.rows[i][1])));
 }

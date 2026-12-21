@@ -43,6 +43,16 @@ function paint(c, p, matrix, list, start, end, paper,buffer) {
   c.restore();
 }
 
+// Include retained geometry in both live and range cache estimates.
+export function previewBytes(canvas,list){
+  let size=canvas.width*canvas.height*4+list.length*256;
+  for(const op of list){
+    if(op.clips)size+=op.clips.length*256;
+    if(op.rows)size+=op.rows.length*96;
+  }
+  return size;
+}
+
 // Cache only the unchanged layers below the first moving layer. We need just
 // one viewport-sized buffer even if the source has dozens of full-page layers.
 export function createStage(){
@@ -79,14 +89,14 @@ export function createStage(){
     // Only reuse fully resolved immutable draws. Never store mutable pin canvases,
     // mask edits, or the editor overlays drawn later on the display canvas.
     const limit=Math.min(1024,Math.max(0,Number(cacheMiB)||0))*1048576;
-    const size=w*h*4+list.length*256;
+    const size=limit?previewBytes(c.canvas,list):0;
     evict(limit);
     let key,signature;
     if(size && size<=limit && list.length && list.every(op=>
-        op.image instanceof Image && !op.pin && !op.dynamic && !op.clips && !op.matte)){
+        op.image instanceof Image && !op.pin && !op.dynamic && !op.matte)){
       // This short key picks a candidate only. Verify every operation on a hit.
       // Store compact image IDs, never layer objects or decoded source images.
-      signature=list.map(({image,blend,alpha,m,rows})=>({image:imageId(image),blend,alpha,m,rows}));
+      signature=list.map(({image,blend,alpha,m,rows,clips})=>({image:imageId(image),blend,alpha,m,rows,clips}));
       const top=signature.at(-1);
       key=time==null?[list.length,fade,top.alpha,...top.m].join("/"):"t"+time;
       const old=frames.get(key);

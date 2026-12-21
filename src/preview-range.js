@@ -1,3 +1,4 @@
+import {previewBytes} from "./canvas-stage.js";
 import {drawList} from "./composite.js";
 import {fadeAt} from "./engine.js";
 import {surface} from "./masks.js";
@@ -17,8 +18,8 @@ export async function cacheRange({project,view,matrix,stage,budget,range,lookup,
       if(time>=to)break;
       const list=drawList(project,time);
       for(const op of list)op.image=lookup(op.src);
-      if(!list.length||list.some(op=>!op.image||op.matte||op.clips||op.dynamic||op.pin))continue;
-      const size=target.canvas.width*target.canvas.height*4+list.length*256;
+      if(!list.length||list.some(op=>!op.image||op.matte||op.dynamic||op.pin))continue;
+      const size=previewBytes(target.canvas,list);
       if(size>budget*1048576)break;
       if(!stage.has(time)&&stage.stats().bytes+size>budget*1048576)break;
       stage.composite(target,project,matrix,list,true,fadeAt(project,time),budget,time);
