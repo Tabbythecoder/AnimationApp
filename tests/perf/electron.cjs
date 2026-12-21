@@ -36,7 +36,9 @@ async function run(){
     viewport(1024,720);
     await sleep(350);
     if(!await page("innerWidth===1024&&initialWidth===1280"))throw Error("Window resize failed");
-    console.log(JSON.stringify({gpu:app.getGPUFeatureStatus().webgl,workingSetMiB:app.getAppMetrics().reduce((v,p)=>v+p.memory.workingSetSize,0)/1024,...report}));
+    const {webgl,gpu_compositing,rasterization}=app.getGPUFeatureStatus();
+    const workingSetMiB=app.getAppMetrics().reduce((v,p)=>v+p.memory.workingSetSize,0)/1024;
+    console.log(JSON.stringify({webgl,gpu_compositing,rasterization,workingSetMiB,...report}));
     return;
   }
   throw Error("No benchmark result");

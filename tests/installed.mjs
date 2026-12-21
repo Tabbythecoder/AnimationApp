@@ -41,6 +41,17 @@ try{
     };
     ws.send(JSON.stringify({id:++id,method:"Runtime.evaluate",params:{expression,awaitPromise:true,returnByValue:true}}));
   });
+  // The inspector socket can open while Node is still running its embedding script.
+  // Poll from the driver so the app event loop can finish loading main.cjs.
+  let ready=false;
+  for(let n=0;n<300&&proc.exitCode===null&&proc.signalCode===null;n++){
+    if(await evaluate('typeof globalThis.process?.mainModule?.require === "function"')){
+      ready=true;
+      break;
+    }
+    await sleep(50);
+  }
+  assert(ready,"Electron entry module did not load. "+diagnostics.slice(-500));
   await evaluate(`(async()=>{
     const {app,BrowserWindow,dialog,session}=process.mainModule.require("electron");
     await app.whenReady();
