@@ -130,3 +130,23 @@ Chạy `node tests/perf/damage.mjs` với 150 khung, bỏ khung đầu khi tính
 Chạy lại tests/perf/stream.mjs với clip đợt 3. Trong lần xuất, trung vị dựng là 751 ms và chờ ghi pipe 1406 ms. Thời gian ghi gồm truyền dữ liệu và chờ FFmpeg nhận thêm, không phải phép đo riêng thời gian mã hóa. Tổng thời gian và RAM đều tăng nhẹ. Hash RGBA và luồng H.264 trùng bản trước. Tệp MP4 thay đổi vì AAC được giới hạn theo thời lượng hình. ffprobe báo 300 khung và hai luồng dài 10 giây. Ca Work Area 0,5 giây trước có AAC dài 0,981 giây, sau sửa cả hai luồng dài 0,5 giây, 15 khung.
 
 Zen headless chạy tests/perf/frames.js xác nhận 2 lần dùng lại, 3 lần dựng mới, không giữ hình sai sau chỉnh key hoặc tắt cache. Kiểm tra Worker song song so với đường đồng bộ trong tools.js. Electron X11 và Wayland đã qua tests/installed.mjs, gồm kiểm tra tiến độ và khởi tạo thực libx264, libx265. Chưa có số đo GPU phần cứng. Gói Linux dùng lại FFmpeg đã biên dịch.
+
+## Ma trận A–G · #13
+
+Chạy `node tests/perf/matrix.mjs A` và lặp lại tới G, ba tiến trình riêng mỗi ca trên từng mốc 39ebe57 và 7f07502. PNG tổng hợp RGBA trong suốt có nội dung 40×24 pixel, vị trí và màu khác nhau. Tính thời gian dựng sau khi tạo dự án. RSS gồm cả bước tạo dự án trong Node. Các cột thể hiện trung vị trước → sau. A–E dùng 30 khung, bỏ khung đầu khi tính phân vị warm. Với 29 mẫu, p99 bằng mẫu lớn nhất.
+
+| Ca | Cold ms | p50 ms | p95 ms | p99 ms | Peak RSS MiB |
+|---|---:|---:|---:|---:|---:|
+| A · 50 lớp xoay | 428 → 464 | 2,654 → 2,717 | 2,924 → 3,691 | 5,052 → 4,094 | 181 → 167 |
+| B · 80 tĩnh và 20 động | 807 → 864 | 1,614 → 1,087 | 1,945 → 1,485 | 2,939 → 2,328 | 200 → 202 |
+| C · 200 lớp, IK, mesh, pin và mask | 1597 → 1627 | 1,315 → 0,860 | 6,959 → 6,256 | 9,000 → 9,447 | 219 → 229 |
+| D · 500 lớp trong 5 comp, camera và blur | 4044 → 4034 | 32,080 → 31,678 | 34,249 → 32,665 | 50,914 → 49,798 | 291 → 289 |
+| E · 32 ảnh thưa 4K | 1048 → 1045 | 0,077 → 0,082 | 0,328 → 0,382 | 1,076 → 1,082 | 303 → 304 |
+
+A–E có SHA-256 RGBA trùng khớp giữa cả sáu lần cho từng ca. A và E tăng p95. C tăng RSS. D vẫn có khung vượt 33,33 ms. Đây là số đo CPU, không bao gồm UI và tốc độ hiển thị. C dùng IK để đặt key trước khi xuất. D dùng năm nhóm lớp tổng hợp, chưa kiểm tra rig nhiều nhân vật thật.
+
+F xuất 300 khung có AAC trong 2140 ms, G xuất 900 khung có nhiều khoảng đứng hình trong 5826 ms trên 7f07502. ffprobe xác nhận số khung. Bản cũ chưa hỗ trợ callback thời gian nên chưa đối chiếu tốc độ F/G. Peak RSS Node lần lượt 180 → 180 và 173 → 188 MiB.
+
+## Dựng trước · #13
+
+Zen headless tests/perf/frames.js xác nhận dựng đủ 6 khung cho vùng 200 ms ở 30 FPS, dùng lại khi chọn đúng thời điểm, xóa cache, hủy và giới hạn theo key đã chọn. Chưa có so sánh FPS khi bật và tắt pre-render trên phần cứng thật.

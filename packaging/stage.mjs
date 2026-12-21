@@ -9,7 +9,7 @@ character.js character-data.js character-panel.js part-proposals.js
 animation.js archive.js backend.js bridge.js browser.js canvas-stage.js composite.js
 contours.js deformation.js desktop-archive.js desktop-projects.js engine.js file-worker.js
 home.js icons.js layer-ops.js lessons.js library.js live-store.js live-ui.js
-mask-jobs.js masks.js mesh.js outline.js pixels.js preview.js project-files.js
+mask-jobs.js masks.js mesh.js outline.js pixels.js preview.js preview-range.js project-files.js
 raster-data.js render-worker.js renderer.js rhythm.js rigging.js sound.js studio.js
 thumbnails.js ui.js index.html style.css motion-manga.png
 export-panel.js media.js video-encoding.js export-queue.js THIRD_PARTY.md

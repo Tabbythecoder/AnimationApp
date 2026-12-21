@@ -1,3 +1,4 @@
+import { cacheRange } from "./preview-range.js";
 import { watchExports } from "./export-panel.js";
 import { characterPanel } from "./character-panel.js";
 import { displacement, warp } from "./deformation.js";
@@ -855,6 +856,7 @@ function previewController(){
   };
 }
 function playback() {
+  rangeJob++;
   play = !play;
   previewLevel=0;
   monitorText="";
@@ -913,6 +915,7 @@ function status(){
   if(node)node.textContent=(documentProject().name||entry?.name||"Untitled")+" · "+tr(saving?"Saving…":dirty()?"Unsaved":"Saved");
 }
 function releaseResources(){
+  rangeJob++;cachedRange=null;
   for(const im of cache.values())im.onload=null;
   pinSurfaces.length=0;
   cache.clear();thumbnails.prune([]);stageRenderer.clear();isolatedRenderer.clear();effectPreview=null;
@@ -1609,6 +1612,9 @@ const menus = {
   },
   Animation: {
     "Play / Pause": playback,
+    "Cache Work Area":()=>prepareRange(),
+    "Cache selected keys":()=>prepareRange(true),
+    "Clear RAM preview":()=>{rangeJob++;cachedRange=null;stageRenderer.clear();cacheBar.hidden=true},
     "Set key   K": setKey,
     "Remove key": deleteKey,
     "Auto rig": () => change(() => rig(p, t)),
@@ -2162,6 +2168,49 @@ function transport(){
 const timeline = element($("tracks"), "canvas");
 const playhead=element($("tracks"),"div","","playhead");
 const stageRenderer=createStage();
+const cacheBar=element($("tracks"),"canvas","","cacheBar");
+cacheBar.hidden=true;
+let rangeJob=0,cachedRange=null,cacheRevision=null,lastBar=-Infinity;
+function drawCacheBar(force=false){
+  if(!prefs.frameCache||mode!=="Animation"||graph){
+    cacheBar.hidden=true;
+    return;
+  }
+  const now=performance.now();
+  if(!force&&now-lastBar<200&&play)return;
+  lastBar=now;
+  const w=Math.max(1,$("tracks").clientWidth-155);
+  cacheBar.hidden=false;
+  if(cacheBar.width!==w)cacheBar.width=w;
+  if(cacheBar.height!==3)cacheBar.height=3;
+  const ctx=cacheBar.getContext("2d");
+  ctx.fillStyle="#494e54";ctx.fillRect(0,0,w,3);
+  ctx.fillStyle="#63ba85";
+  for(const ms of stageRenderer.times())ctx.fillRect(w*ms/p.duration,0,Math.max(1,w*1000/p.fps/p.duration),3);
+}
+async function prepareRange(selected=false){
+  if(play||mode!=="Animation"||isolation!=="All")throw Error("Pause playback and use Animation with all layers visible.");
+  if(!prefs.frameCache)throw Error("Enable RAM preview in Settings → Performance.");
+  let range=p.workArea||[0,p.duration];
+  if(selected){
+    const times=[...picked.values()].flatMap(set=>[...set]).sort((a,b)=>a-b);
+    if(times.length<2||times[0]===times.at(-1))throw Error("Select at least two distinct key times.");
+    range=[times[0],Math.min(p.duration,times.at(-1)+1000/p.fps)];
+  }
+  draw();
+  const job=++rangeJob,version=editVersion(),start=t,mat=[...matrix],width=view.width,height=view.height;
+  stageRenderer.clear();cachedRange=null;
+  const valid=()=>rangeJob===job&&!atHome&&!play&&mode==="Animation"&&t===start&&
+    isolation==="All"&&version===editVersion()&&width===view.width&&height===view.height&&matrix.every((v,i)=>v===mat[i]);
+  const result=await cacheRange({project:p,view,matrix:mat,stage:stageRenderer,
+    budget:prefs.frameCache,range,lookup:src=>cache.get(src)?.naturalWidth?cache.get(src):null,valid,
+    progress:(i,total)=>{drawCacheBar();textIfChanged($("hud"),"Cache "+i+"/"+total)}});
+  if(!valid())return;
+  if(result.stored)cachedRange=range;
+  drawCacheBar(true);
+  textIfChanged($("hud"),"RAM · "+result.stored+" frames");
+  if(!result.stored)throw Error("No eligible frames. Check the RAM limit and loaded layers. Pins, mattes and nested clips are skipped.");
+}
 let rowOffset=0,fullHeight=0;
 $("tracks").onscroll=()=>{if(fullHeight>timeline.height){timelineDirty=true;queueDraw()}};
 let timelineDirty=true;
@@ -2171,6 +2220,18 @@ function textIfChanged(node,text){
   if(node.textContent!==text)node.textContent=text;
 }
 function draw() {
+  // Quantize only the painted pose. Audio sync and the playhead use wall time.
+  let frameTime=t;
+  if(play&&prefs.frameCache&&mode==="Animation"&&cachedRange){
+    const [a,b]=cachedRange;
+    if(t>=a&&t<b){
+      const sample=a+Math.round(Math.floor((t-a)*p.fps/1000)*1000/p.fps);
+      if(sample>=(p.workArea?.[0]??0)&&stageRenderer.has(sample))frameTime=sample;
+    }
+  }
+  drawFrame(frameTime);
+}
+function drawFrame(frameTime) {
   if(atHome)return;
   audio.volume=p.audio?.volume??1;
   if (!play && !audio.paused) audio.pause();
@@ -2183,7 +2244,7 @@ function draw() {
   composite.hidden = $("result").hidden = !triple;
   const l = current();
   if (l?.maskSource && mode === "Masking" && ["Paint","Clone"].includes(maskTool)){imageFor(l.maskSource);imageFor(l.mask)}
-  const keyed=l&&maskFrame(l,t);
+  const keyed=l&&maskFrame(l,frameTime);
   const im = l?.src ? (mode === "Masking" ? (painting && strokeCanvas ? strokeCanvas : source(l)) : imageFor(keyed?.src||l.src)) : null;
   let mask = null;
   if (im && mode === "Masking") {
@@ -2203,8 +2264,8 @@ function draw() {
   const c = view.getContext("2d"),
     s = Math.max(.0001, Math.min((w - 40*unit) / p.w, (h - 40*unit) / p.h)) * zoom;
   matrix = [s, 0, 0, s, (w - p.w * s) / 2 + pan[0]*unit, (h - p.h * s) / 2 + pan[1]*unit];
-  const atTime = framePose(p, t);
-  if (mode === "Rigging" && l && $("jointWarning")) textIfChanged($("jointWarning"),warning(p,l,t,atTime));
+  const atTime = framePose(p, frameTime);
+  if (mode === "Rigging" && l && $("jointWarning")) textIfChanged($("jointWarning"),warning(p,l,frameTime,atTime));
   const showAll = pinned && triple;
   const sourceOnly = mode === "Masking" && isolation==="All" && compare==="Normal" && !showAll;
   const live = new Set([keyed?.mask,keyed?.maskSource,keyed?.src,l?.src,l?.selection,l?.maskSource,l?.mask,l?.original?.src]);
@@ -2217,7 +2278,7 @@ function draw() {
     const solo=!showAll && isolation==="Solo";
     const ghost=!showAll && isolation==="Ghost";
     const previewDoc=mode==="Character"?characters.scene(p):p;
-    list=drawList(previewDoc,t,previewDoc===p?atTime:framePose(previewDoc,t),solo||ghost||painting)
+    list=drawList(previewDoc,frameTime,previewDoc===p?atTime:framePose(previewDoc,frameTime),solo||ghost||painting)
       .filter(op=>!solo||(op.owner||op.layer)===l);
     for(const op of list){
       live.add(op.src);
@@ -2235,7 +2296,11 @@ function draw() {
     img.onload=null;
     cache.delete(src);
   }
-  stageRenderer.composite(c,p,matrix,list,!sourceOnly,fadeAt(p,t),mode==="Masking"?0:prefs.frameCache);
+  if(prefs.frameCache&&cacheRevision!==editVersion()){
+    stageRenderer.clear();cacheRevision=editVersion();cachedRange=null;
+  }
+  stageRenderer.composite(c,p,matrix,list,!sourceOnly,fadeAt(p,frameTime),mode==="Animation"&&isolation==="All"?prefs.frameCache:0,frameTime);
+  drawCacheBar();
   if(prefs.monitor)monitorLayers=list.length;
   const isolated=list.findLast(op=>op.layer===l);
   if(pinned&&reference){
@@ -2287,7 +2352,7 @@ function draw() {
   c.fillStyle = "#81acd3";
   c.lineWidth = 2;
   if(mode==="Rigging"&&l?.pin){
-    const shift=displacement(l,t);
+    const shift=displacement(l,frameTime);
     const [x,y]=pos(l,l.pin.x+(shift?.dx||0),l.pin.y+(shift?.dy||0));
     c.save();c.beginPath();c.arc(x,y,l.pin.radius*s,0,Math.PI*2);c.strokeStyle="#ecae55";c.stroke();
     c.beginPath();c.arc(x,y,6,0,Math.PI*2);c.fillStyle="#ecae55";c.fill();c.restore();

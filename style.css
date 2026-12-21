@@ -252,7 +252,7 @@ body {--surface:#282b30;--base:#1e2023;--muted:#acb3bd;--accent:#9fcaff}
 body.midnight {--surface:#20283b;--base:#121926;--accent:#91dacf;--line:#3d4c63}
 body.slate {--surface:#414956;--base:#303642;--accent:#d2e5ff;--line:#606976}
 body:not(.graphite) :is(aside,footer,header,nav,dialog,h3) {background:var(--surface)}
-body:has(#home:not([hidden])) > :not(#home,dialog,script) {display:none!important}
+body:has(#home:not([hidden])) > :not(#home,dialog,script,#exportQueue) {display:none!important}
 .layerWindow {position:relative}
 .layerWindow .layer {position:absolute;left:0;right:0;height:42px}
 #tracks{overflow-anchor:none}
@@ -505,3 +505,9 @@ body.reduceMotion *,body.reduceMotion *::before,body.reduceMotion *::after {tran
   flex:1; white-space:pre-line; overflow-wrap:anywhere;
   font-size:12px; line-height:1.55; font-variant-numeric:tabular-nums;
 }
+#tracks canvas.cacheBar {
+  position:absolute; height:3px; top:0; left:145px; pointer-events:none;
+  width:calc(100% - 155px);
+}
+
+#tracks canvas.cacheBar[hidden] {display:none}

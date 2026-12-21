@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### [RAM preview](https://github.com/Tabbythecoder/AnimationApp/issues/13)
+
+- Pre-render the work area or a range of selected keys and see cached frames above the timeline.
+
 ### [Video export and playback](https://github.com/Tabbythecoder/AnimationApp/issues/11)
 
 - Queue exports, track progress, cancel jobs and render a work area in the background.

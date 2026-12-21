@@ -24,6 +24,8 @@ Under **Settings → Performance**, set **Preview size** to **Auto** for dense s
 
 **RAM preview (MiB)** starts at zero. Raise it for repeated playback and use **Clear cache** to release saved frames. **Mask workers** supports one or two workers. The performance overlay reports drawing time and estimated cache use. WebGL statistics apply to Layer Preview.
 
+Pause in **Animation** with all layers visible and set a positive RAM budget. Choose **Cache Work Area** or select at least two distinct key times and choose **Cache selected keys**. The green bar marks prepared frames. Preparation stops at the memory limit or 256 frames. Pins, mattes, nested clips and unloaded images are skipped. Use **Clear RAM preview** to release frames.
+
 On desktop, run **Settings → Export → Check encoders**. Start with Balanced on CPU. If a hardware encoder fails, retry on CPU. Master with CPU H.264 uses CRF 0 and YUV 4:4:4, which some players cannot display. Color conversion can affect the result.
 
 Choose **Export → Work Area MP4** to render up to, but excluding, the end marker. Use **Render MP4** for the full video. Each job takes a snapshot, so later edits apply to future exports. You can queue three more videos. Wait for completion or cancel pending jobs before quitting.

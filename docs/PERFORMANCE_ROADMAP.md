@@ -24,13 +24,13 @@
 | 04 | WebGL2 cho preview layer, thống kê upload/draw, phục hồi context | Đo GPU thật, đánh giá batching và mesh |
 | 05 | Map matte, tìm nhị phân key mask | Profile pose, IK, phân bổ tạm |
 | 06 | Hàng timeline và danh sách layer theo viewport | Đo scrub, tái sử dụng DOM |
-| 07 | LRU RAM có giới hạn, kiểm tra lệnh vẽ, clear | Pre-render, thanh trạng thái, đánh giá cache đĩa |
+| 07 | LRU RAM có giới hạn, dựng trước, thanh cache và clear | Dựng trước layer động đặc biệt, đánh giá cache đĩa |
 | 08 | Auto khi phát, trả Full khi dừng | Kéo và scrub thích ứng |
 | 09 | Pool Worker cho mask, truyền buffer, fallback | Hủy chuẩn bị frame cũ và đo OffscreenCanvas |
 | 10 | Raw stream, backpressure, đo pipe | Tách chi phí encoder và giảm RSS |
 | 11 | Thử encoder thực, chọn khả dụng, thử lại CPU | Kiểm chứng driver GPU và lựa chọn tự động theo tốc độ |
 | 12 | Draft, Fast, Balanced, High Quality và Master x264 | Tùy chọn bitrate, định dạng và audio chi tiết |
-| 13 | Khung tĩnh và giữ key khi lệnh vẽ khớp | Đo thêm clip 30 giây, composition lồng |
+| 13 | Khung tĩnh và giữ key khi lệnh vẽ khớp | Đo thêm clip có physics và nhiễu |
 | 14 | Hàng đợi, tiến độ, hủy, Work Area, snapshot | Mở thư mục từ hàng đợi, thử lỗi đĩa đầy |
 | 15 | Cài đặt cache, worker, overlay và trạng thái Electron | Ngân sách GPU, quản lý cache đĩa |
-| 16 | So sánh hash, audio, timing, CPU, Zen và Electron | Đủ ma trận A–G, GPU và máy Windows thật |
+| 16 | So sánh hash, audio, timing, CPU, Zen và Electron | Đo GPU, Windows thật, rig nhiều nhân vật và so sánh thời gian F/G |
