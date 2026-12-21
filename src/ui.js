@@ -882,15 +882,6 @@ function playback() {
     last=now;
     const prev = t;
     t=from+Math.max(0,Math.round(now-start)-from)%(to-from);
-    // Quantize only the painted pose. Audio sync and the playhead use wall time.
-    let frameTime=t;
-    if(prefs.frameCache&&mode==="Animation"&&cachedRange){
-      const [a,b]=cachedRange;
-      if(t>=a&&t<b){
-        const sample=a+Math.round(Math.floor((t-a)*p.fps/1000)*1000/p.fps);
-        if(sample>=from&&stageRenderer.has(sample))frameTime=sample;
-      }
-    }
     if (
       p.audio &&
       (t < prev ||
@@ -904,7 +895,7 @@ function playback() {
         });
     }
     const before=performance.now();
-    drawFrame(frameTime);
+    draw();
     const cost=performance.now()-before;
     if(prefs.resolution===0 && mode!=="Masking")adapt(cost,now);
     if(prefs.monitor)sample(now,cost);
@@ -2228,7 +2219,18 @@ let easingField;
 function textIfChanged(node,text){
   if(node.textContent!==text)node.textContent=text;
 }
-function draw() { drawFrame(t) }
+function draw() {
+  // Quantize only the painted pose. Audio sync and the playhead use wall time.
+  let frameTime=t;
+  if(play&&prefs.frameCache&&mode==="Animation"&&cachedRange){
+    const [a,b]=cachedRange;
+    if(t>=a&&t<b){
+      const sample=a+Math.round(Math.floor((t-a)*p.fps/1000)*1000/p.fps);
+      if(sample>=(p.workArea?.[0]??0)&&stageRenderer.has(sample))frameTime=sample;
+    }
+  }
+  drawFrame(frameTime);
+}
 function drawFrame(frameTime) {
   if(atHome)return;
   audio.volume=p.audio?.volume??1;
