@@ -70,11 +70,14 @@ try{
   }
   const encoders=await page('window.desktop.action("encoders")');
   assert(encoders.includes("libx264")&&encoders.includes("libx265"));
+  await evaluate('process.mainModule.require("electron").BrowserWindow.getAllWindows()[0].setSize(1000,700);true');
   const result=await page("("+exercise.toString()+")()");
   const manifest=JSON.parse(fs.readFileSync(path.join(project,"scene.json")));
   const [part,base]=manifest.layers;
   assert(part.mask&&part.parent===base.id&&part.tracks.rotation.length>=2);
   assert(Math.abs(part.px-80)<1);
+  assert.equal(part.effects[0].type,"Eye Glow");
+  assert(Object.entries(part.tracks).some(([k,v])=>k.startsWith("fx:")&&v.length));
   assert.equal(fs.readFileSync(movie).subarray(4,8).toString(),"ftyp");
   // Simulate a truncated portable manifest inside this disposable profile only.
   const scene=path.join(project,"scene.json");
@@ -191,11 +194,26 @@ async function exercise(){
   edit("#right","Parent");
   await click("#modes","Animation");await click("#right","◇ Set key");await click("#transport","▶|");
   edit("#right","rotation",12);
+  await click("#modes","VFX");
+  await click(".fxResults","Eye Glow");
+  await until(()=>el(".fxItem"),"VFX controls");
+  const shortcut=key=>window.dispatchEvent(new KeyboardEvent("keydown",{key,ctrlKey:true,bubbles:true}));
+  shortcut("z");await until(()=>!el(".fxItem"),"Undo effect");
+  shortcut("y");await until(()=>el(".fxItem"),"Redo effect");
+  await click(".fxItem","Pick on canvas");await point(90,60);
+  el(".fxParam button:last-child").click();
+  await click("#transport","Graph");
+  await click("#transport","Velocity");
+  await click("#transport","Timeline");
+  await click("#modes","Animation");
   await click("#menus","File");await click("#popup","Save   Ctrl+S");
   await click("#menus","Home");await until(()=>el(".recent button"),"Home");
   await el(".recent button").onclick({});
   await until(()=>document.querySelectorAll("#left .layer").length===2,"reopen");
+  await click("#modes","VFX");
+  await until(()=>el(".fxItem"),"Reopen VFX");
+  await click("#modes","Animation");
   await click("#menus","Export");await click("#popup","Render MP4");
   if(!saved||!finished)throw Error("Render did not finish");
-  return "Home → import → mask → rig → timeline → save → reopen → MP4";
+  return "Home → import → mask → rig → timeline → VFX → save → reopen → MP4";
 }

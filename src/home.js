@@ -1,6 +1,6 @@
 import {library,prefs,applyPrefs} from "./library.js";
 import {project,validate,easings} from "./engine.js";
-import {lessons,practiceCanvas} from "./lessons.js";
+import {lessons,practiceCanvas,lessonHint} from "./lessons.js";
 import {icon} from "./icons.js";
 
 const vi={
@@ -437,14 +437,14 @@ export function createHome(api){
     if(page==="Learn"){
       const grid=add(body,"div","","lessons");
       const art=practiceCanvas();
-      lessons.forEach(([tool,label,hint],i)=>{
+      lessons.forEach(([,label],i)=>{
         const tile=add(grid,"article");
         const canvas=add(tile,"canvas");canvas.width=400;canvas.height=160;
         const c=canvas.getContext("2d");
         c.drawImage(art,...lessonCrop(i),0,0,400,160);
         c.fillStyle="#17212ccf";c.fillRect(12,12,42,33);
         c.fillStyle="white";c.font="bold 19px sans-serif";c.fillText(String(i+1).padStart(2,"0"),21,36);
-        add(tile,"h2",label);add(tile,"p",hint);
+        add(tile,"h2",label);add(tile,"p",lessonHint(i,prefs.language));
         btn(tile,"Practice",()=>api.practice(i));
       });
       return;
@@ -538,6 +538,6 @@ export function createHome(api){
   return show;
 }
 function lessonCrop(i){
-  const [x,y,width]=[[0,75,800],[0,210,800],[220,35,340],[410,330,390],[408,322,275],[225,265,460],[125,115,625],[261,48,315],[0,240,800],[0,128,800]][i];
+  const [x,y,width]=[[0,75,800],[0,210,800],[220,35,340],[410,330,390],[408,322,275],[225,265,460],[125,115,625],[261,48,315],[0,240,800],[0,128,800],[200,38,380]][i];
   return [x,y,width,width*.4];
 }

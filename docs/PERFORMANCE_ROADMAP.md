@@ -34,3 +34,11 @@
 | 14 | Hàng đợi, tiến độ, hủy, Work Area, snapshot | Mở thư mục từ hàng đợi, thử lỗi đĩa đầy |
 | 15 | Cài đặt cache, worker, overlay và trạng thái Electron | Ngân sách GPU, quản lý cache đĩa |
 | 16 | So sánh hash, audio, timing, CPU, Zen và Electron | Đo GPU, Windows thật, rig nhiều nhân vật và so sánh thời gian F/G |
+
+## VFX Studio · #30
+
+Đã kiểm tra dùng lại nền có hiệu ứng tĩnh và giảm lượt trộn. Cần đo bộ nhớ theo thời gian với nhiều video 4 MP, thời gian seek, cache theo ngân sách byte và proxy. Cần kiểm tra shader GPU, giới hạn tài nguyên và sai số ở 1080p/4K. Khi ghép tối ưu #28 phải loại lớp có VFX khỏi holdPlan và loại buffer isolate khỏi panRows. Kiểm tra các khung xuất có hạt thay đổi khi transform đứng yên.
+
+### Video và VFX · #30 · 27/12/2026
+
+Đã có proxy video theo mức preview, bộ đệm lô PNG theo byte và bài đo CPU 4K riêng. Cần đo peak RSS cả tiến trình FFmpeg và GPU khi nhiều clip phát đồng thời, theo dõi bộ nhớ khi mở đóng nhiều project, thử clip có kích thước lẻ và đo thời gian vẽ nhóm adjustment lồng sâu trên máy cấu hình thấp. Xem [kết quả](PERFORMANCE_RESULTS.md).

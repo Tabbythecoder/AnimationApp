@@ -170,3 +170,36 @@ Medians of three Linux Electron runs per version against d6c0585, 60 FPS cap, Au
 The new version drew 24 times during each scrub, down from 96–97. Median end-of-run Electron working sets summed to 939 MiB before and 938 MiB after. Shared memory can be counted twice. The missed-frame estimate compares draw count with the configured cap. Display presentation and peak memory require separate measurement.
 
 Electron reported enabled WebGL, GPU compositing and rasterization. The layer preview recorded one WebGL upload and one draw per scene. The stage used Canvas 2D. Independent full-resolution textures need a separate test. An interrupted trial with physical pointer input was discarded and repeated with input isolated. The driver now filters physical pointer and keyboard events in the benchmark window.
+
+## VFX Studio · #30 · 27/12/2026
+
+Cùng máy Linux, Node 26.13.1, CPU, project tổng hợp 640 × 360, 60 khung. Mỗi ca chạy khởi động một lượt rồi lấy trung vị năm lượt. Số đo là ms/khung của renderFrames, không gồm mã hóa hay thời gian vẽ giao diện. Trước và sau so sánh vòng trộn RGBA cũ với đường xử lý trực tiếp khi opacity bằng 100%, blend normal và không dùng mask.
+
+| Hiệu ứng trên ảnh chuyển động | Trước | Sau |
+| --- | ---: | ---: |
+| Color Tint | 4,584 | 3,608 |
+| Eye Glow | 9,412 | 8,561 |
+| Sparks | 3,170 | 2,075 |
+
+Chạy `node tests/vfx-bench.mjs "Color Tint" background` để so sánh bộ đệm nền. Hai lớp cùng dùng hình 128 × 128. Một lớp tĩnh có Color Tint, lớp trên dịch chuyển. Tắt cache đạt 3,948 ms/khung, bật đạt 1,205 ms/khung. Năm cặp lượt đảo thứ tự cho cùng SHA-256 trên 60 khung RGBA. Ca này đo riêng tác động của việc dùng lại nền. Chưa đo RAM đỉnh theo từng hiệu ứng hoặc kiểm tra tương tự trên 4K.
+
+Electron so với CPU trên cảnh mẫu 128 × 72 trước encode có sai số tuyệt đối trung bình 0 với Eye Glow + Sparks và 0,00453 với Exposure + LUT + Gaussian Blur + Turbulent Displace trên thang 0–255. Không suy rộng sang mọi hiệu ứng và máy.
+
+## Video overlay và nền 4K · #30 · 27/12/2026
+
+Linux x64, Node 26.13.1, bản tích hợp #28, #29, #30. Chạy ba tiến trình độc lập mỗi chế độ, xen kẽ thứ tự. Dùng lệnh `node tests/perf/vfx-4k.mjs MODE build/media-linux/ffmpeg` với từng chế độ bên dưới. Cold là lần gọi đầu. Warm lấy trung vị của năm lần sau trong từng tiến trình, sau đó lấy trung vị ba tiến trình. Peak RSS đo riêng Node, chưa tính FFmpeg con.
+
+| Dữ liệu và chế độ | Cold ms | Warm ms | Peak RSS MiB |
+|---|---:|---:|---:|
+| CPU 3840 × 2160, direct | 883,00 | 683,85 | 301,0 |
+| CPU 3840 × 2160, cache | 883,32 | 0,73 | 233,1 |
+| Video 1920 × 1080, full | 227,96 | 256,23 | 84,2 |
+| Video 480 × 270, quarter | 58,85 | 87,79 | 70,1 |
+
+Cảnh CPU là một nền màu đồng nhất 4K có Color Tint và một lớp bán trong suốt 160 × 96 dịch ngang. Mỗi lần đo một khung, bỏ thời gian tính hash. Cả sáu khung RGBA trùng khớp ở hai chế độ, SHA-256 `3a3fdb0b22d0306fcf621a6ce062f2f8f885544415db593a0debaead5d370b18`. Khung đầu có cache chậm hơn 0,32 ms. Chênh lệch warm phụ thuộc việc gần như cả cảnh đứng yên.
+
+Video dùng testsrc2 H.264 một giây, 24 FPS. Mỗi lần đo bốn khung gồm khởi động FFmpeg, đọc clip, đổi kích thước, chuyển thành PNG và URL. Tổng chuỗi URL giảm từ 10.514.312 xuống 985.916 ký tự cho 24 khung. Proxy giảm độ phân giải chỉ trong preview. Đã so khung xuất khi đổi qua lại giữa full và quarter với ảnh giải mã đầy đủ. Các phép đo không bao gồm phát UI hoặc mã hóa video hoàn chỉnh.
+
+Electron so với CPU trên mẫu adjustment lồng cho sai khác tuyệt đối trung bình 0,1111/255 mỗi kênh. Điểm nền ngoài nét mực giữ nguyên. Bộ kiểm thử cũng đối chiếu Worker với fallback cho mask và kiểm tra chuyển đổi độ phân giải, WebP động cùng Undo/Redo.
+
+Trong cùng phiên, WebGL2 của Electron báo ANGLE qua Mesa Intel UHD Graphics. Không suy từ đó ra hiệu năng VFX GPU hay khả năng encode. VAAPI khởi tạo thất bại. Một lượt chẩn đoán bổ sung khi đang biên dịch mở và đóng ba lần 32 PNG 4K độc lập bằng tests/perf/sparse.js của #28. Cache ảnh editor trở về 0 mục mỗi lần. Tổng working set tiến trình do Electron báo vẫn khoảng 2.464 MiB sau lần ba, so với 1.011 MiB trước khi mở. Tổng này có thể đếm lặp bộ nhớ chia sẻ. Cần đo PSS sau khi nghỉ lâu và tách riêng cache Chromium trước khi kết luận nguyên nhân.

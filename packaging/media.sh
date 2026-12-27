@@ -66,11 +66,11 @@ cp COPYING.* LICENSE.md "$out/licenses/"
   --disable-autodetect --disable-shared --enable-static --disable-debug --disable-doc \
   --disable-network --disable-ffplay --disable-ffprobe --disable-avdevice --disable-everything \
   --enable-gpl --enable-zlib --enable-libx264 --enable-libx265 --enable-libmp3lame \
-  --enable-protocol=file,pipe --enable-demuxer=rawvideo,image2,image2pipe,image_png_pipe,image_jpeg_pipe,image_webp_pipe,wav,mp3,flac,mov,ogg,aac \
-  --enable-parser=png,mjpeg,webp,aac,mpegaudio,flac,opus,vorbis \
-  --enable-decoder=rawvideo,png,mjpeg,webp,mp3,mp3float,flac,vorbis,opus,aac,alac,pcm_* \
+  --enable-protocol=file,pipe --enable-demuxer=matroska,gif,rawvideo,image2,image2pipe,image_png_pipe,image_jpeg_pipe,image_webp_pipe,wav,mp3,flac,mov,ogg,aac \
+  --enable-parser=h264,hevc,vp8,vp9,mpeg4video,gif,png,mjpeg,webp,aac,mpegaudio,flac,opus,vorbis \
+  --enable-decoder=h264,hevc,vp8,vp9,mpeg4,prores,gif,qtrle,rawvideo,png,mjpeg,webp,mp3,mp3float,flac,vorbis,opus,aac,alac,pcm_* \
   --enable-encoder=libx264,libx265,libmp3lame,aac,pcm_s16le,png,pam \
-  --enable-muxer=mp4,mp3,pcm_s16le,image2pipe --enable-filter=aresample,scale,format,aformat,volume,apad,anull,null,trim,atrim,transpose,hflip,vflip \
+  --enable-muxer=mp4,mp3,pcm_s16le,image2pipe --enable-filter=fps,setpts,aresample,scale,format,aformat,volume,apad,anull,null,trim,atrim,transpose,hflip,vflip \
   || { grep -E "undefined reference|cannot find|fatal error:|ERROR:" ffbuild/config.log | tail -55; exit 1; }
 make -j"$jobs" "ffmpeg$suffix"
 install -m755 "ffmpeg$suffix" "$out/ffmpeg$suffix"

@@ -511,3 +511,24 @@ body.reduceMotion *,body.reduceMotion *::before,body.reduceMotion *::after {tran
 }
 
 #tracks canvas.cacheBar[hidden] {display:none}
+
+.fxLibrary, .fxControls { font-size:12px; }
+.fxLibrary > :is(input,select) { width:calc(100% - 16px); margin:2px 8px; text-align:left }
+.fxResults { max-height:clamp(108px,25vh,300px);overflow:auto;margin-block:6px }
+.fxResults .row,.fxItem>.row { flex-wrap:nowrap;padding:1px 6px;gap:1px }
+.fxResults canvas {width:36px;height:21px;background:#181a1c;border-radius:2px}
+.fxResults .row button:first-of-type,.fxItem>.row button:nth-child(2) {flex:1;text-align:left}
+.fxControls p {margin:10px}
+.fxItem {border-block-start:1px solid #151719;padding-bottom:6px}
+.fxItem>.row {background:#303338;margin-bottom:4px}
+.fxItem details {padding:4px}
+.fxItem summary {cursor:pointer;color:#a3bada;padding:4px}
+.fxItem label {padding:2px 7px}
+.fxParam {display:grid;align-items:center;grid-template-columns:minmax(58px,1fr) minmax(32px,1fr) 52px 22px;gap:3px;padding:2px 6px}
+.fxParam input {width:100%;padding:3px;accent-color:#88b3d8;appearance:textfield}
+.fxParam input::-webkit-inner-spin-button {appearance:none}
+.fxParam button {padding:3px;text-align:left}
+.fxParam button:last-child {text-align:center;color:#9ecaf1}
+.fxParam button:last-child.active {background:#88b3d8;color:#14181a}
+.fxControls button,.fxLibrary button {transition:background-color .14s}
+.fxControls button svg {width:15px;height:15px}

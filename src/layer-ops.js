@@ -9,6 +9,10 @@ export function removeLayers(p,nodes,t){
       const parent=ancestors(p,n).slice(0,-1).reverse().find(a=>!ids.has(a.id));
       reparent(p,n,parent?.id,t);
     }
+    for(const f of n.effects||[]){
+      if(ids.has(f.anchor))delete f.anchor;
+      if(ids.has(f.maskId))delete f.maskId;
+    }
     if(ids.has(n.matte)&&!n.locked)delete n.matte;
     if(ids.has(n.maskPartner)&&!n.locked)delete n.maskPartner;
   }
@@ -21,6 +25,10 @@ export function duplicateLayers(p,nodes,target,t,local){
   const root=sceneAt(p,t)?.id??null;
   for(const n of copies){
     n.id=ids.get(n.id);
+    for(const f of n.effects||[])for(const k of ["maskId","anchor"]){
+      if(ids.has(f[k]))f[k]=ids.get(f[k]);
+      else if(!local)delete f[k];
+    }
     n.name+=" copy";
     n.parent=ids.get(n.parent)??(local&&p.layers.some(a=>a.id===n.parent)?n.parent:root);
     if(n.matte)n.matte=ids.get(n.matte)||(local?n.matte:null);

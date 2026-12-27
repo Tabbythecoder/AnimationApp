@@ -1,10 +1,12 @@
+import { frameReader } from "./vfx-media.js";
+import { applyStack, mixAdjustment } from "./vfx.js";
 import {videoOptions} from "./video-encoding.js";
 import {ffmpeg} from "./media.js";
 import {warp} from "./deformation.js";
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { inverse, point, fadeAt } from "./engine.js";
-import { drawList, commonPrefix } from "./composite.js";
+import { drawList, drawSources, commonPrefix } from "./composite.js";
 import { decode, png } from "./pixels.js";
 import { alphaBounds } from "./raster-data.js";
 import * as zlib from "node:zlib";
@@ -139,7 +141,7 @@ function outsideClip(masks,u,v){
   return false;
 }
 
-export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,rows,blend,matte,clips}){
+export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,rows,blend,matte,clips,isolate}){
   if(!bounds || !alpha)return;
   const [a,b,c,d,e,f]=inverse(m);
   const map=matte&&inverse(matte.m);
@@ -182,6 +184,13 @@ export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,r
         red += weight * data[z]; green += weight * data[z + 1]; blue += weight * data[z + 2];
       }
       const z = (y * W + x) * 4;
+      if(isolate){
+        if(opacity){
+          out[z]=Math.round(red/opacity);out[z+1]=Math.round(green/opacity);
+          out[z+2]=Math.round(blue/opacity);out[z+3]=Math.round(255*opacity);
+        }
+        continue;
+      }
       if(blend&&blend!=="normal"&&opacity){
         out[z]=blendChannel(blend,out[z],red,opacity);
         out[z+1]=blendChannel(blend,out[z+1],green,opacity);
@@ -243,9 +252,10 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
   let bytes=0;
   function retainVisible(ops){
     const active=new Set();
-    for(const op of ops){
+    for(const op of drawSources(ops)){
       active.add(op.src);
       if(op.matte)active.add(op.matte.src);
+      if(op.fx)for(const fx of op.fx)if(fx.mask)active.add(fx.mask.src);
     }
     for(const [src,im] of images){
       if(active.has(src)){
@@ -284,7 +294,58 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
       background.copy(data,start,start,4*(y*w+right));
     }
   }
-  function paint(target,op){
+  let mediaReader,lastSource,lastMedia;
+  function paint(target,op,grouped=false){
+    if(op.fx||op.children||grouped){
+      const raster=item=>{
+        const pixels=Buffer.alloc(w*h*4);
+        let im=get(item);
+        if(item.pin&&im.bounds)im=deformed(im,item.pin);
+        if(item.matte)item.matte.image=get(item.matte);
+        composite(pixels,w,h,s,dx,dy,im,{...item,isolate:true});
+        return pixels;
+      };
+      for(const fx of op.fx||[])if(fx.asset){
+        mediaReader??=frameReader();
+        const src=mediaReader(fx.asset,fx.index,fx.fps);
+        if(src!==lastSource){
+          lastMedia=decodeRaster(Buffer.from(src.split(",")[1],"base64"));lastSource=src;
+        }
+        fx.media=lastMedia;
+      }
+      let pixels;
+      if(op.children){
+        pixels=Buffer.alloc(w*h*4);
+        for(const child of op.children)paint(pixels,child,true);
+      }else{
+        const input=op.adjustment?target:raster({...op,alpha:1});
+        pixels=op.fx?applyStack(input,w,h,[s,0,0,s,dx,dy],op.fx,raster):input;
+        if(grouped&&op.adjustment){
+          target.set(mixAdjustment(input,pixels,op.alpha));
+          return;
+        }
+      }
+      const masks=op.clips?.map(c=>({...c,inv:inverse(c.m)}));
+      for(let i=0;i<pixels.length;i+=4){
+        const a=op.alpha*pixels[i+3]/255;
+        if(!a||masks&&outsideClip(masks,(i/4%w+.5-dx)/s,(Math.floor(i/4/w)+.5-dy)/s))continue;
+        if(grouped&&target[i+3]!==255){
+          const base=target[i+3]/255,total=a+base*(1-a);
+          for(let k=0;k<3;k++){
+            const back=target[i+k],front=pixels[i+k];
+            const over=op.blend&&op.blend!=="normal"?blendChannel(op.blend,back,front,1):front;
+            target[i+k]=Math.round((back*base*(1-a)+a*(front*(1-base)+over*base))/total);
+          }
+          target[i+3]=Math.round(total*255);
+          continue;
+        }
+        for(let k=0;k<3;k++)target[i+k]=op.blend&&op.blend!=="normal"?
+          blendChannel(op.blend,target[i+k],pixels[i+k]*a,a):
+          Math.round(target[i+k]*(1-a)+pixels[i+k]*a);
+      }
+      damage={left:0,right:w,top:0,bottom:h};
+      return;
+    }
     let im=get(op);
     if(op.pin && im.bounds)im=deformed(im,op.pin);
     if(op.matte)op.matte.image=get(op.matte);

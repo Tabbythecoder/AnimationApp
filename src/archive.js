@@ -2,10 +2,9 @@
 let database;
 function openDB() {
   return database ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open("motion-manga-studio", 1);
+    const req = indexedDB.open("motion-manga-studio", 2);
     req.onupgradeneeded = () => {
-      req.result.createObjectStore("history", { autoIncrement: true });
-      req.result.createObjectStore("library", { autoIncrement: true });
+      for(const name of ["history","library","vfx"])if(!req.result.objectStoreNames.contains(name))req.result.createObjectStore(name,{autoIncrement:true});
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
