@@ -6,7 +6,7 @@ import {layer,project,validate} from "../src/engine.js";
 import {effect} from "../src/vfx-model.js";
 import {frameIndex,validateAsset} from "../src/vfx-assets.js";
 import {presetData,parsePreset,adapted} from "../src/vfx-presets.js";
-import {renderFrames} from "../src/renderer.js";
+import {decodeRaster,renderFrames} from "../src/renderer.js";
 if(process.argv[2])useMediaBinary(process.argv[2]);
 const src=execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","testsrc2=s=64x36:r=12:d=1","-c:v","libx264","-movflags","frag_keyframe+empty_moov","-f","mp4","pipe:1"]);
 const source="data:video/mp4;base64,"+src.toString("base64");
@@ -40,6 +40,31 @@ assert.throws(()=>parsePreset(JSON.stringify({...pack,version:2})));
 await assert.rejects(framesAsync({source:"file:///bad",start:0,fps:12}));
 await assert.rejects(framesAsync({source:"data:video/mp4;base64,AAAA",start:0,fps:12}));
 console.log("VFX video, sequence, keyers, preset validation OK");
+
+await assert.rejects(framesAsync({source,start:0,fps:12,decoder:"libvpx"}),/decoder/);
+for(const decoder of ["libvpx","libvpx-vp9"]){
+ const rgba=Buffer.alloc(64*36*4*8,255);
+ for(let i=0;i<rgba.length;i+=4){
+   rgba[i+1]=0;
+   rgba[i+3]=[0,128,255,255][Math.floor(i/4/16)%4];
+ }
+ const webm=execFileSync("ffmpeg",["-v","error","-f","rawvideo","-pix_fmt","rgba","-s","64x36","-r","8",
+   "-i","pipe:0","-pix_fmt","yuva420p","-c:v",decoder,"-auto-alt-ref","0","-f","webm","pipe:1"],{input:rgba});
+ const source="data:video/webm;base64,"+webm.toString("base64");
+ const asset={name:"alpha.webm",source,duration:1000};
+ const read=frameReader();
+ for(const start of [0,4]){
+   const batch=await framesAsync({source,start,fps:8,decoder:start?decoder:undefined});
+   assert.equal(batch.decoder,decoder);
+   assert.equal(read(asset,start,8),batch.frames[0]);
+   const {data}=decodeRaster(Buffer.from(batch.frames[0].split(",")[1],"base64"));
+   for(const [x,a] of [[8,0],[24,128],[48,255]])assert(Math.abs(data[4*x+3]-a)<5,decoder+" alpha "+x);
+ }
+ const small=await framesAsync({source,start:0,fps:8,divisor:2});
+ assert.equal(small.width,32);
+ assert(decodeRaster(Buffer.from(small.frames[0].split(",")[1],"base64")).data[3]<5);
+}
+console.log("VP8/VP9 alpha, proxy and CPU frame reader OK");
 
 const fs=await import("node:fs"),os=await import("node:os"),path=await import("node:path");
 const {readProject,writeProject}=await import("../src/project-files.js");
@@ -145,3 +170,22 @@ console.log("Variable WebP timing, trimmed reverse playback, presets and render 
  }finally{fs.rmSync(folder,{recursive:true,force:true})}
 }
 console.log("Timed frames in a translated composition and folder round trip OK");
+
+{
+ const scene=project(64,36);
+ scene.height=36;scene.fps=12;scene.duration=500;
+ const art={...layer("Two textures",32,18),adjustment:true};
+ scene.layers=[art];
+ art.effects=timed.frames.map(src=>({...f,id:crypto.randomUUID(),asset:{name:"Texture",frames:[src]}}));
+ const draw=cached=>{
+   let count=0;
+   const read=bytes=>{count++;return decodeRaster(bytes)};
+   const frames=Array.from(renderFrames(scene,null,false,read,cached),frame=>Buffer.from(frame.data));
+   return {frames,count};
+ };
+ const cached=draw(true),direct=draw(false);
+ assert.equal(cached.count,2);
+ assert.equal(direct.count,12);
+ assert.deepEqual(cached.frames,direct.frames);
+ console.log("Two overlay textures decoded once each with matching RGBA");
+}

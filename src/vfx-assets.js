@@ -1,3 +1,4 @@
+import { svgFrame } from "./vfx-svg.js";
 // Embedded media only. A pack is bounded UTF-8 JSON, never an archive or executable.
 const checked=new WeakMap();
 export function validateAsset(asset){
@@ -106,9 +107,9 @@ export function previewSource(fx,redraw,ratio=1){
  const version=generation;
  if(!promise){
    if(reads.size>=2)return;
-   promise=window.desktop.action("vfx-frames",{source:asset.source,start,fps,divisor}).then(batch=>{
+   promise=window.desktop.action("vfx-frames",{source:asset.source,start,fps,divisor,decoder:sizes.get(asset)?.decoder}).then(batch=>{
      if(version===generation){
-       if(divisor===1&&batch.width)sizes.set(asset,{width:batch.width,height:batch.height});
+       if(divisor===1&&batch.width)sizes.set(asset,{width:batch.width,height:batch.height,decoder:batch.decoder});
        batches.put(id,batch.frames);
      }
      return batch;
@@ -177,14 +178,22 @@ export async function importAsset(files){
  if(mime&&list.length===1){
    if(!window.desktop)throw Error("Video effects require AnimationApp desktop");
    asset.source="data:video/"+mime+";base64,"+(await asURL(file)).split(",")[1];
-   const {duration,width,height}=await window.desktop.action("vfx-frames",{source:asset.source,start:0,fps:24});
+   const {duration,width,height,decoder,frames}=await window.desktop.action("vfx-frames",{source:asset.source,start:0,fps:24});
    if(!duration||duration>600000)throw Error("Clip must have a duration up to 10 minutes");
    asset.duration=duration;
-   sizes.set(asset,{width,height});
+   sizes.set(asset,{width,height,decoder});
+   batches.put(batches.key(asset,0,24,1),frames);
  }else{
    asset.frames=[];
+   let encoded=0;
    for(const a of list){
-     if(!/\.(png|webp)$/i.test(a.name))throw Error("Unsupported format. Use PNG, WebP, GIF, MP4, MOV, WebM or an AnimationApp preset.");
+     if(/\.svg$/i.test(a.name)){
+       const url=await svgFrame(a);
+       if((encoded+=url.length)>33554432)throw Error("Sequence exceeds 24 MiB");
+       asset.frames.push(url);
+       continue;
+     }
+     if(!/\.(png|webp)$/i.test(a.name))throw Error("Unsupported format. Use PNG, SVG, WebP, GIF, MP4, MOV, WebM or an AnimationApp preset.");
      if(/\.webp$/i.test(a.name)&&await animatedWebP(a)){
        if(list.length!==1)throw Error("Import animated WebP separately");
        await readAnimation(a,asset);
@@ -199,6 +208,7 @@ export async function importAsset(files){
          c.getContext("2d").drawImage(image,0,0);asset.frames.push(c.toDataURL());
        }
      }finally{image.close()}
+     if((encoded+=asset.frames.at(-1).length)>33554432)throw Error("Sequence exceeds 24 MiB");
    }
  }
  validateAsset(asset);

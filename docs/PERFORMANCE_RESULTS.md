@@ -228,3 +228,20 @@ All six hashes per case matched for A–E raw RGBA and F–G entire MP4 files. f
 ### Electron memory observation
 
 Run `node bundle.mjs` then `node_modules/.bin/electron tests/perf/electron.cjs . sparse`. An isolated Electron window reopened 32 different 3840 × 2160 PNGs, each with 40 × 24 visible pixels, three times. Peak summed process working sets sampled every 100 ms were 2161, 2295 and 2364 MiB. After returning to an empty project and waiting one second, the next 500 ms peaked at 2161, 2291 and 2359 MiB. Editor image entries returned to zero every time. Chromium caches, fixture URLs and shared mappings are included. This observation cannot distinguish delayed reclamation from a leak, or measure VRAM. Electron reported GPU compositing, WebGL and rasterization enabled. VA-API initialization failed. A concurrent package build makes these runs unsuitable for comparing opening speed.
+
+## Two overlay textures · #34
+
+Linux x64, Node 26.13.1. Run `node tests/perf/vfx-overlays.mjs direct` and substitute `cache` for the second mode. Three fresh processes per mode in AB BA AB order after compilation. Each draws 30 CPU frames at 640 × 360 with two synthetic PNG overlays, one zooming. Times exclude hashing and encoding. Direct uses the previous single-frame reuse path. The early baseline during compilation had variable load and is excluded from the paired comparison.
+
+| Median across runs | Direct | Cache |
+| --- | ---: | ---: |
+| First frame, ms | 106.52 | 109.27 |
+| Warm p50, ms | 102.82 | 17.90 |
+| Warm p95, ms | 111.58 | 23.41 |
+| Peak Node RSS, MiB | 146.0 | 113.8 |
+
+All six RGBA streams produced SHA-256 `f0376426063f13130947cb8a8620aef5f72014b087de93725208cf4dedd973a0`. The first frame slowed by 2.75 ms. These results depend on repeated textures fitting the cache. They do not establish playback or MP4 throughput. The 128 × 72 Electron fixture with a split, crack and SVG displacement differed from CPU by a mean of 0.00369/255 per channel.
+
+### Electron memory after project close
+
+One Linux diagnostic run of `node_modules/.bin/electron tests/perf/electron.cjs . sparse` on Intel UHD with 32 distinct 4K PNGs. Sampled /proc smaps_rollup for the processes reported by Electron. The last PSS samples during the ten-second idle windows after closing each project were 1250, 1227 and 1342 MiB, compared with 412 MiB before opening. After cycle three, the tab held 714 MiB and the GPU process 489 MiB of PSS. The editor image cache returned to zero entries each time. PSS apportions shared pages and includes the fixture. It does not measure VRAM or establish a leak.

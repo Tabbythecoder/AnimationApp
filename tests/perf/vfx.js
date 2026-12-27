@@ -85,3 +85,48 @@ for(const key of ["z","y"]){
   check(!!current().effects.at(-1)?.asset?.frameEnds===(key==="y"),"WebP history "+key);
 }
 result.webpHistory=true;
+
+// Exercise the real file input handler without opening a native file picker.
+const vector=new File(['<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" version="1.1" viewBox="0 0 128 72"><g fill="#ff8080"><path d="M10 0H118V72H10Z"/></g></svg>'],"map.svg",{type:"image/svg+xml"});
+const fileClick=HTMLInputElement.prototype.click;
+try{
+  HTMLInputElement.prototype.click=function(){
+    const dt=new DataTransfer();dt.items.add(vector);
+    this.files=dt.files;this.dispatchEvent(new Event("change"));
+  };
+  await click("left","Displacement Map");
+  await at(()=>current().effects.at(-1)?.type==="Displacement Map","SVG map");
+}finally{HTMLInputElement.prototype.click=fileClick}
+const mapEffect=current().effects.at(-1);
+check(mapEffect.asset.frames[0].startsWith("data:image/png;"),"Saved unconverted SVG");
+const texture=await decoded(mapEffect.asset.frames[0]);
+check(texture.width===128&&texture.height===72&&rgba(texture,1,1)[3]===0&&rgba(texture,11,1)[0]===255,"SVG geometry");
+await click("left","Comic Split Screen");
+edit("Panel","Left");
+check(current().effects.at(-1).side==="Left","Panel choice");
+await click("left","Screen Crack");
+const panel=copyState(p);
+panel.layers[0].effects=panel.layers[0].effects.slice(-3);
+panel.layers.find(n=>n.src).effects=[];
+const panelList=drawList(panel,300);
+for(const op of drawSources(panelList)){
+  if(op.src)op.image=imageFor(op.src);
+  for(const fx of op.fx||[])if(fx.asset)fx.media=mediaPixels(texture);
+}
+stage.composite(target,panel,[1,0,0,1,0,0],panelList,true,0);
+result.panelPreview=target.canvas.toDataURL();
+result.panelScene=panel;
+result.manga=true;
+const notify=window.alert;
+try{
+ for(const markup of ['<image href="https://example.invalid/"/>','<path onclick="bad()"/>','<script/>','<path fill="url(external)"/>']){
+   let error="";
+   window.alert=message=>{error=message};
+   const bad=new DataTransfer();
+   bad.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'+markup+'</svg>'],"bad.svg"));
+   document.querySelector(".fxLibrary").dispatchEvent(new DragEvent("drop",{dataTransfer:bad,bubbles:true,cancelable:true}));
+   await at(()=>error,"SVG rejection");
+   check(error.includes("Unsupported SVG")&&!$("dialog").open,"Unexpected SVG result "+error);
+ }
+}finally{window.alert=notify}
+result.svg=true;

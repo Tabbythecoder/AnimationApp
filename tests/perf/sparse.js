@@ -38,6 +38,6 @@ for(let cycle=1;cycle<=3;cycle++){
   check(cache.size===0,"Editor retained old image entries");
   await sleep(1000);
   window.memoryPhase="idle"+cycle;
-  await sleep(500);
+  await sleep(10000);
   result.cycles.push({openMs,remaining:cache.size});
 }

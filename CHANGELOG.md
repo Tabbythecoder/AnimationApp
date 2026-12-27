@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### [Manga panels and VFX media](https://github.com/Tabbythecoder/AnimationApp/issues/34)
+
+- Split panels, grow seeded cracks and animate displacement with image textures.
+- Import supported static SVG shapes as PNG and preserve tagged VP8/VP9 WebM transparency on desktop.
+- Reuse decoded overlay textures during CPU export within a bounded cache.
+
 ### [VFX Studio](https://github.com/Tabbythecoder/AnimationApp/issues/30)
 
 - Animate per-layer effects and adjustments with timeline keys, masks and reusable presets.

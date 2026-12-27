@@ -338,7 +338,29 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
       background.copy(data,start,start,4*(y*w+right));
     }
   }
-  let mediaReader,lastSource,lastMedia;
+  // Retain full-size overlay pixels, including transparent margins used
+  // for centering. URL keys reference project frames, never video batches.
+  const textures=new Map();
+  let textureBytes=0,mediaReader,lastSource,lastMedia;
+  function texture(fx){
+    mediaReader??=frameReader();
+    const src=mediaReader(fx.asset,fx.index,fx.fps);
+    if(src===lastSource)return lastMedia;
+    const cached=textures.get(src);
+    const image=cached||read(Buffer.from(src.split(",")[1],"base64"));
+    if(useCache&&fx.asset.frames&&image.data.buffer.byteLength<=budget){
+      if(cached)textures.delete(src);
+      else textureBytes+=image.data.buffer.byteLength;
+      textures.set(src,image);
+      while(textureBytes>budget||textures.size>64){
+        const first=textures.keys().next().value;
+        textureBytes-=textures.get(first).data.buffer.byteLength;
+        textures.delete(first);
+      }
+    }
+    lastSource=src;lastMedia=image;
+    return image;
+  }
   function paint(target,op,grouped=false){
     if(op.fx||op.children||grouped){
       const raster=item=>{
@@ -349,14 +371,7 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
         composite(pixels,w,h,s,dx,dy,im,{...item,isolate:true});
         return pixels;
       };
-      for(const fx of op.fx||[])if(fx.asset){
-        mediaReader??=frameReader();
-        const src=mediaReader(fx.asset,fx.index,fx.fps);
-        if(src!==lastSource){
-          lastMedia=decodeRaster(Buffer.from(src.split(",")[1],"base64"));lastSource=src;
-        }
-        fx.media=lastMedia;
-      }
+      for(const fx of op.fx||[])if(fx.asset)fx.media=texture(fx);
       let pixels;
       if(op.children){
         pixels=Buffer.alloc(w*h*4);

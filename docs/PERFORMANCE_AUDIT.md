@@ -80,3 +80,7 @@ Timeline pointer events previously performed a full synchronous draw for each sa
 ### Kiểm tra kết hợp VFX · #28 và #30
 
 Trong src/renderer.js, panRows chỉ dùng cho nền đục. Khi dựng đầu vào hiệu ứng riêng, bộ ghép ghi RGBA thẳng và giữ alpha gốc. src/export-holds.js bỏ qua lịch giữ khung khi có lớp điều chỉnh hoặc hiệu ứng, vì timeline transform tĩnh vẫn có thể sinh hạt mới ở mọi khung. tests/queue.mjs kiểm tra hai điều kiện này độc lập với nhánh VFX.
+
+## Repeated overlay textures · #34
+
+The CPU renderer kept only the last decoded overlay. Two alternating PNG sources caused two inflations on every frame. The new per-render LRU in src/renderer.js holds up to 64 entries and 16 MiB of decoded buffers for project textures. It keeps original transparent margins for positioning. The last frame and active effects may hold more memory. Video frames still use the existing reader. src/vfx-assets.js also reuses the initial desktop import batch at 24 FPS. tests/vfx-media.mjs checks decode counts and RGBA equality.

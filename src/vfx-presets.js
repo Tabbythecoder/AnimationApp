@@ -20,7 +20,7 @@ export function parsePreset(text){
    fields(i,["effect","tracks"]);
    const f=i.effect;
    fields(f,["id","type","values","enabled","blend","mask","start","end","fadeIn","fadeOut","behind","style","maskId","anchor",
-     "asset","lut","fps","rate","loop","trim","trimEnd","keyMode","keyColor","fit","reverse","shape"]);
+     "asset","lut","fps","rate","loop","trim","trimEnd","keyMode","keyColor","fit","reverse","shape","side"]);
    if(f.lut)fields(f.lut,["name","size","rgb"]);
    if(f.asset)fields(f.asset,["name","frames","frameEnds","duration","source"]);
    fields(i.tracks,Object.keys(f.values));
@@ -49,7 +49,7 @@ export function adapted(a,l,p){
      const [,min,max]=ranges[k];
      const scale=v=>Math.max(min,Math.min(max,["x","endX"].includes(k)?l.px+(v-a.px)*sx:
        ["y","endY"].includes(k)?l.py+(v-a.py)*sy:
-       ["thickness","radius","length","height","bendX","bendY"].includes(k)?v*Math.min(sx,sy):v));
+       ["thickness","radius","length","height","shiftX","shiftY","offset","bendX","bendY"].includes(k)?v*Math.min(sx,sy):v));
      f.values[k]=scale(f.values[k]);
      for(const key of tracks[k]||[])key.value=scale(key.value);
    }

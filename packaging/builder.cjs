@@ -9,7 +9,7 @@ fs.accessSync(path.join(media,"licenses","COPYING.GPLv2"));
 
 // Nothing else from the checkout is copied, including work, tests or the source CLI.
 const studio = `
-vfx-model.js vfx-lut.js vfx.js vfx-ui.js vfx-media.js vfx-assets.js vfx-presets.js
+vfx-model.js vfx-svg.js vfx-lut.js vfx.js vfx-ui.js vfx-media.js vfx-assets.js vfx-presets.js
 character.js character-data.js character-panel.js part-proposals.js
 animation.js archive.js backend.js bridge.js browser.js canvas-stage.js composite.js
 contours.js deformation.js desktop-archive.js desktop-projects.js engine.js file-worker.js

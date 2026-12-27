@@ -62,7 +62,7 @@ const {catalog,particles}=await import("../src/vfx-model.js");
 for(const type of Object.keys(catalog)){
  if(["Overlay","3D LUT"].includes(type))continue;
  const fx=effect(type,l);
- if(type==="Sprite Particles")fx.asset={frames:[l.src],name:"test.png"};
+ if(type==="Sprite Particles"||type==="Displacement Map")fx.asset={frames:[l.src],name:"test.png"};
  if(type==="Energy Slash"){fx.values.endX=32;fx.values.endY=7}
  if(type==="Shockwave")fx.values.radius=4;
  if(type==="Light Sweep")fx.values.radius=64;
@@ -192,4 +192,38 @@ assert.equal(ink[47],0);
  const hashes=enabled=>Array.from(renderFrames(outer,null,false,undefined,enabled),x=>x.data.toString("base64"));
  assert.deepEqual(hashes(true),hashes(false));
  console.log("Nested grade, parent colour, translucent ink, fades and cache parity OK");
+}
+
+{
+ const identity=[1,0,0,1,0,0],art=layer("Stripe",4,1);
+ const stripe=Uint8ClampedArray.from({length:8*2*4},(_,i)=>i%4===3?255:Math.floor(i/4)*10);
+ const apply=(f,media)=>applyStack(stripe,8,2,identity,[{f,v:f.values,time:0,m:identity,opacity:1,media}]);
+ const split=effect("Comic Split Screen",art);
+ Object.assign(split.values,{direction:0,thickness:1});
+ split.side="Left";
+ const left=apply(split);
+ split.side="Right";
+ const right=apply(split);
+ for(let i=3;i<stripe.length;i+=4)assert.equal(left[i]+right[i],255);
+ const fracture=effect("Screen Crack",art);
+ fracture.values.growth=0;
+ assert.deepEqual(apply(fracture),stripe);
+ fracture.values.growth=100;
+ assert.notDeepEqual(apply(fracture),stripe);
+ const map=effect("Displacement Map",art);
+ const media={w:2,h:2,data:Uint8ClampedArray.from([0,128,0,255,0,128,0,0,128,128,0,255,255,128,0,255])};
+ map.values.shiftX=1;
+ const warped=apply(map,media);
+ assert.equal(warped[12],stripe[8]);
+ assert.equal(warped[16],stripe[16]);
+ assert.equal(warped[44],stripe[44]);
+ assert.equal(warped[48],stripe[52]);
+ map.asset={frames:[l.src],name:"Map"};
+ art.src=l.src;art.effects=[map,fracture,split];
+ key(art,0,channel(fracture,"growth"),0);key(art,300,channel(fracture,"growth"),100);
+ const pack=presetData(art,art.effects,"Page");
+ assert.deepEqual(parsePreset(JSON.stringify(pack)),pack);
+ pack.items[2].effect.side="wrong";
+ assert.throws(()=>parsePreset(JSON.stringify(pack)),/panel/);
+ console.log("Panel coverage, fracture growth, displacement and preset checks OK");
 }
