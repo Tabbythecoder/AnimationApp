@@ -55,3 +55,14 @@ home.js thêm Auto, 33% và 12,5% vào cài đặt hiện có. ui.js đo thời 
 Resetting the frame limiter on every draw discarded the remainder between monitor refresh and the selected FPS. At high refresh rates a 60 FPS cap could yield only 48 draws per second. The playback loop in src/ui.js advances a fractional deadline and resets after a long stall. The project clock remains based on elapsed time.
 
 Timeline pointer events previously performed a full synchronous draw for each sample. The editor now snapshots snap targets, keeps the latest position and schedules one paint per animation frame. Auto adjusts the preview during slow scrubs. Release, cancellation and window blur clear pending work and restore the paused preview. Masking stays at full resolution.
+
+## Held frames, horizontal pans and sparse RGBA · #28
+
+- The export cache already avoids repainting identical frames. The raw pipe still carried 6.95 GiB for case G. `src/export-holds.js` maps track intervals and layer cuts to output ticks, including stepped keys, trimmed starts and the last frame. It caps each gap at two seconds and the filter at 64 terms. The plan is used only when at least 20% of frames can be omitted from the pipe. The renderer checks each omitted tick against its existing draw-list equality test. FFmpeg sets presentation timestamps and expands the holds at project FPS after colour conversion.
+- `src/video-encoding.js` checks for setpts and fps. `packaging/media.sh` includes both in FFmpeg. `packaging/builder.cjs` includes the planner. Existing minimal FFmpeg builds keep full streaming. H.264 and H.265 CPU paths qualify. Hardware encoders, scenes, nested compositions, animated masks, pins, motion blur and mattes keep full streaming. The same snapshot, temporary output, ordered writes, cancellation and audio trim are used.
+- The inverse sampler in `src/renderer.js` evaluated four bilinear taps on native-size horizontal pans even when the vertical fraction was exactly zero. Two taps suffice in that case. Partial clips, fractional vertical placement, mesh, non-normal blend and mattes use the general sampler.
+- A 4K PNG was compacted in memory before scanning for alpha, even if only a few rows contained ink. The export decoder now passes the PNG row stride to `src/raster-data.js` for large RGBA images using filter 0 throughout. It copies just the bounded rows for sparse images. Mixed filters and full-image decoding retain the original implementation. Image coordinates, project format and preview quality are unchanged.
+
+### Kiểm tra kết hợp VFX · #28 và #30
+
+Trong src/renderer.js, panRows chỉ dùng cho nền đục. Khi dựng đầu vào hiệu ứng riêng, bộ ghép ghi RGBA thẳng và giữ alpha gốc. src/export-holds.js bỏ qua lịch giữ khung khi có lớp điều chỉnh hoặc hiệu ứng, vì timeline transform tĩnh vẫn có thể sinh hạt mới ở mọi khung. tests/queue.mjs kiểm tra hai điều kiện này độc lập với nhánh VFX.
