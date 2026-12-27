@@ -139,6 +139,9 @@ export async function prepareCut(p,c,ids,t){
     p.layers.splice(index,0,...layers);
     c.parts=c.parts.filter(a=>!ids.includes(a.id));
     c.src=c.parts.length?source.src:undefined;
+    for(const actor of p.characters){
+      if(actor.setup&&actor.sourceId===source.id)delete actor.setup.fillReviewed;
+    }
     delete c.rig;
   };
 }

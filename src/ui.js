@@ -630,6 +630,9 @@ function beginMask(l, e) {
     painting=false;
     change(()=>{
       repair(l,c.canvas,patch?.canvas,raw,saved);
+      for(const actor of p.characters??[]){
+        if(actor.setup&&(actor.sourceId===l.id||actor.id===l.characterId))delete actor.setup.fillReviewed;
+      }
       cache.set(l.src,c.canvas);
     });
     progress("repair");

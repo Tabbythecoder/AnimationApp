@@ -1,5 +1,13 @@
 # Character workspace
 
+## Setup progress
+
+Expand **Setup progress** in Character to see ten steps for the current character. You can use manual selection without running analysis. Pending masks and joint proposals need review. A missing source or a conflicting cut shows an error. After inspecting the exposed background, choose **Mark fill reviewed**. A new cut from that source or a Paint or Clone stroke reopens the affected reviews.
+
+Mesh progress covers all accepted parts. A partial set needs review even when only some parts need a mesh. Applying the trial records the layer and rotation key times. Deleting a key or changing a parent reopens the corresponding check. The latest trial stays temporary until applied. Older projects can show unrecorded milestones as pending. These checks do not certify joint quality or fill missing pixels automatically.
+
+Live `character-inspect` includes `progress` keyed by `analyze, select, separate, review, fill, generate, edit, mesh, test, apply`. Values are `pending`, `review`, `done` or `error`. Processing and command failures appear in the editor only.
+
 ## Separate the artwork
 
 Select the source layer and choose **Character → New character**. Name the character. Use **Source** to return to the original image.

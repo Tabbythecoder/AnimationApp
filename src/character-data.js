@@ -59,5 +59,18 @@ export function validateCharacters(p,validImages){
       ids.add(a.id);
     }
     if(c.rig)checkJoints(c.rig);
+    if(c.setup!==undefined){
+      const s=c.setup;
+      if(!s||typeof s!=="object"||Array.isArray(s)||
+        [s.analyzed,s.fillReviewed].some(v=>v!==undefined&&typeof v!=="boolean"))
+        throw Error("Invalid character progress");
+      if(s.rig!==undefined&&(!Array.isArray(s.rig)||!s.rig.length||
+        s.rig.some(j=>!validName(j?.id)||j.parent!==null&&!validName(j.parent))||
+        new Set(s.rig.map(j=>j.id)).size!==s.rig.length))throw Error("Invalid rig progress");
+      const m=s.motion;
+      if(m!==undefined&&(!validName(m?.id)||typeof m.tested!=="boolean"||
+        !Number.isInteger(m.start)||m.start<0||!Number.isInteger(m.duration)||m.duration<2))
+        throw Error("Invalid animation progress");
+    }
   }
 }

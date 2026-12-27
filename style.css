@@ -487,6 +487,12 @@ body.reduceMotion *,body.reduceMotion *::before,body.reduceMotion *::after {tran
   .homeInfo.expanded {display:block;position:absolute;inset:58px 0 32px auto;width:228px;z-index:2;box-shadow:-6px 0 25px #0003}
 }
 .characterSetup p { margin: 6px 12px; color: #acb2ba; overflow-wrap: anywhere }
+.setupProgress > div { display:flex; justify-content:space-between; gap:6px; padding:3px 12px; overflow-wrap:anywhere }
+.setupProgress span:last-child { color:var(--muted); text-align:right }
+.setupProgress span.step-done { color:#86caa6 }
+.setupProgress span.step-review { color:#edc887 }
+.setupProgress span.step-error { color:#ff9297 }
+.setupProgress span.step-busy { color:#90c6f7 }
 .characterSetup .proposalRow { flex-wrap: nowrap; padding-block: 2px }
 .proposalRow canvas { background: #1a1c1f; border-radius: 2px }
 .proposalRow button:last-child { flex: 1; text-align: left }

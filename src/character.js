@@ -11,11 +11,37 @@ export function createCharacter(p,sourceId,name){
   (p.characters??=[]).push(c);
   return c;
 }
-export function inspectCharacter(p,c){
+// Only milestones that cannot be inferred from the artwork need metadata.
+// Proposals and previews must never look like committed edits.
+export function setupProgress(p,c,preview=false){
+  const nodes=members(p,c),source=byId(p,c.sourceId),setup=c.setup??{};
+  const pending=c.parts.length>0,accepted=nodes.length>0,stale=pending&&source?.src!==c.src;
+  const links=new Map(nodes.map(n=>[n.id,n.parent??null]));
+  const matches=rig=>rig?.length===nodes.length&&rig.every(j=>links.has(j.id));
+  const bound=accepted&&matches(setup.rig)&&setup.rig.every(j=>links.get(j.id)===j.parent);
+  const mesh=nodes.filter(n=>n.mesh).length;
+  const motion=setup.motion,track=motion&&nodes.find(n=>n.id===motion.id)?.tracks.rotation;
+  const applied=motion&&[0,Math.round(motion.duration/2),motion.duration].every(dt=>
+    track?.some(k=>k.time===motion.start+dt));
+  return {
+    analyze:setup.analyzed?"done":"pending",
+    select:source?.src?"done":"error",
+    separate:pending||accepted?"done":"pending",
+    review:stale?"error":pending?"review":accepted?"done":"pending",
+    fill:!source?.src?"error":!accepted?"pending":setup.fillReviewed?"done":"review",
+    generate:c.rig?(matches(c.rig)?"done":"error"):bound?"done":"pending",
+    edit:c.rig||setup.rig&&!bound?"review":bound?"done":"pending",
+    mesh:mesh===0?"pending":mesh===nodes.length?"done":"review",
+    test:preview?"review":applied&&motion.tested?"done":"pending",
+    apply:preview?"review":applied?"done":motion?"review":"pending"
+  };
+}
+export function inspectCharacter(p,c,preview=false){
   const src=byId(p,c.sourceId);
   const layers=members(p,c).map(({id,name,role,box,px,py,parent,pin,mesh,tracks})=>
     ({id,name,role,box,px,py,parent,pin,mesh:!!mesh,tracks}));
   return {id:c.id,name:c.name,sourceId:c.sourceId,box:src?.box,width:p.w,height:p.h,
+    progress:setupProgress(p,c,preview),
     stale:!!c.parts.length&&src?.src!==c.src,layers,rig:c.rig,
     parts:c.parts.map(({mask,...a},order)=>({...a,order,characterId:c.id,sourceId:c.sourceId,status:"review"}))};
 }
@@ -65,9 +91,10 @@ export function applyJoints(p,c,t){
     pending.delete(j.id);
   }
   for(const j of pending.values())bind(j);
+  (c.setup??={}).rig=nodes.map(n=>({id:n.id,parent:n.parent??null}));
   delete c.rig;
 }
-export function animatePart(p,c,options,t){
+export function animatePart(p,c,options,t,tested=false){
   const n=members(p,c).find(n=>n.id===options.id);
   if(!n||n.locked)throw Error("Choose an unlocked character layer");
   const {angle=8,duration=Math.min(800,p.duration-t)}=options;
@@ -78,6 +105,7 @@ export function animatePart(p,c,options,t){
   const start=val(n,t,"rotation");
   for(const [ms,v] of [[0,start],[Math.round(duration/2),start+angle],[duration,start]])
     key(n,t+ms,"rotation",v);
+  (c.setup??={}).motion={id:n.id,start:t,duration,tested};
   return {id:n.id,angle,duration,start:t};
 }
 export function trial(p,c,options,t){
