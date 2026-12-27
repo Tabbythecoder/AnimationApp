@@ -9,7 +9,7 @@ const entry = /^\d{13}-[0-9a-f-]{36}\.json\.gz$/;
 export function diskArchive(root) {
   let tail = Promise.resolve(), last = 0;
   async function processEntry({ store, op, value }) {
-    if (!["history", "library"].includes(store)) throw Error("Invalid store");
+    if (!["history", "library", "vfx"].includes(store)) throw Error("Invalid store");
     const dir = path.join(root, store);
     await fs.mkdir(dir, { recursive: true, mode: 0o700 });
     const list = async () => (await fs.readdir(dir)).filter(k => entry.test(k)).sort();

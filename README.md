@@ -13,7 +13,7 @@ An offline desktop editor for motion manga. Separate a drawing into layers, rig 
 3. Choose **Test animation** to preview the movement. Use **Apply animation** to write the keys to the timeline.
 4. Press **Ctrl+S** to save. Use **Export → Work Area MP4** to render a short test before exporting the full scene.
 
-[Character rigging](docs/character.md) · [Playback and export settings](docs/guide.md#playback-and-export)
+[Character rigging](docs/character.md) · [VFX Studio](docs/vfx.md) · [Playback and export settings](docs/guide.md#playback-and-export)
 
 ## Get the desktop preview
 

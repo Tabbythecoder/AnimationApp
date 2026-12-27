@@ -1,3 +1,4 @@
+import { parameter, ranges, checkEffects } from "./vfx-model.js";
 import { validateCharacters } from "./character-data.js";
 import { interpolateTrack } from "../upstream/stretchystudio/src/renderer/animationEngine.js";
 import { copyState } from "./raster-data.js";
@@ -54,6 +55,12 @@ function validEase(e) {
   return easings.includes(e) || Array.isArray(e) && e.length === 4 && e.every(v => Number.isFinite(v) && v >= 0 && v <= 1);
 }
 function constrained(l, k, v) {
+  if(k.startsWith("fx:")){
+    const binding=parameter(l,k);
+    if(!binding)return 0;
+    const [,lo,hi]=ranges[binding.k];
+    return Math.max(lo,Math.min(hi,v??binding.f.values[binding.k]));
+  }
   if (k === "scale" && l.safe) return l.safe.scale;
   if (k === "rotation" && l.limits) return Math.max(l.limits[0], Math.min(l.limits[1], v));
   return v;
@@ -106,6 +113,7 @@ export function validate(p,depth=0) {
   const ids = new Set();
   for (const l of [...p.layers, p.camera]) {
     if(l.comp)validate(l.comp,depth+1);
+    checkEffects(l);
     if (
       l.comp&&l.src||
       l.blend&&!["normal","multiply","screen","overlay","darken","lighten"].includes(l.blend)||
@@ -134,7 +142,7 @@ export function validate(p,depth=0) {
       throw Error("Invalid layer");
     ids.add(l.id);
     for (const [k, track] of Object.entries(l.tracks)) {
-      if (!Object.hasOwn(defaults, k) || !Array.isArray(track))
+      if ((!Object.hasOwn(defaults, k) && !parameter(l,k)) || !Array.isArray(track))
         throw Error("Invalid track");
       track.forEach(({ value, time, easing }, i) => {
         if (
@@ -206,7 +214,7 @@ export function ancestors(p, l) {
 }
 export function key(l, t, k, v, e) {
   if (
-    !Object.hasOwn(defaults, k) ||
+    (!Object.hasOwn(defaults, k) && !parameter(l,k)) ||
     !Number.isFinite(v) ||
     !Number.isInteger(t) ||
     t < 0 ||
@@ -449,6 +457,11 @@ export function appendScene(p, source, fade = 0) {
     if (l.parent) l.parent = map.get(l.parent);
     if (l.maskPartner) l.maskPartner = map.get(l.maskPartner);
     if(l.matte)l.matte=map.get(l.matte);
+    for(const f of l.effects||[]){
+      f.start+=start;f.end=Math.min(600000,f.end+start);
+      if(f.anchor)f.anchor=map.get(f.anchor);
+      if(f.maskId)f.maskId=map.get(f.maskId);
+    }
     if(l.inPoint!=null)l.inPoint+=start;
     if(l.outPoint!=null)l.outPoint+=start;
     if(l.comp)l.offset=(l.offset||0)+start;

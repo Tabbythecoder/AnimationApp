@@ -1,8 +1,9 @@
+import { applyStack, mixAdjustment } from "./vfx.js";
 import { surface } from "./masks.js";
 import { drawMesh } from "./mesh.js";
 import { commonPrefix } from "./composite.js";
 
-function paint(c, p, matrix, list, start, end, paper,buffer) {
+function paint(c, p, matrix, list, start, end, paper,buffer,grouped=false) {
   c.save();
   c.setTransform(...matrix);
   c.imageSmoothingEnabled = matrix[0] < 5;
@@ -17,7 +18,8 @@ function paint(c, p, matrix, list, start, end, paper,buffer) {
   }
   for(let i=start;i<end;i++){
     const {image,m,alpha,rows,blend,matte,clips}=list[i];
-    if(!image||!alpha||matte&&!matte.image)continue;
+    const op=list[i];
+    if((!image&&!op.adjustment&&!op.children)||!alpha||matte&&!matte.image)continue;
     c.save();
     for(const clip of clips||[]){
       c.setTransform(...matrix);c.transform(...clip.m);
@@ -26,7 +28,32 @@ function paint(c, p, matrix, list, start, end, paper,buffer) {
     }
     if(blend&&blend!=="normal")c.globalCompositeOperation=blend;
     c.globalAlpha=alpha;
-    if(matte){
+    if(op.children){
+      const group=surface(c.canvas);
+      try{
+        paint(group,p,matrix,op.children,0,op.children.length,false,buffer,true);
+        c.resetTransform();c.drawImage(group.canvas,0,0);
+      }finally{group.canvas.width=0}
+    }else if(op.fx){
+      const {width:w,height:h}=c.canvas;
+      const ctx=buffer();
+      function raster(item){
+        ctx.clearRect(0,0,w,h);
+        // Use a distinct temporary surface for a layer with a track matte.
+        paint(ctx,p,matrix,[{...item,fx:null,blend:"normal"}],0,1,false,()=>surface(c.canvas));
+        return ctx.getImageData(0,0,w,h).data;
+      }
+      const pixels=op.adjustment?c.getImageData(0,0,w,h).data:raster({...op,alpha:1});
+      const output=applyStack(pixels,w,h,matrix,op.fx,raster);
+      if(grouped&&op.adjustment){
+        // The group is clipped when copied to its parent, after this replacement.
+        c.putImageData(new ImageData(mixAdjustment(pixels,output,alpha),w,h),0,0);
+        c.restore();
+        continue;
+      }
+      ctx.putImageData(new ImageData(output,w,h),0,0);
+      c.resetTransform();c.drawImage(ctx.canvas,0,0);
+    }else if(matte){
       const ctx=buffer();
       ctx.clearRect(0,0,c.canvas.width,c.canvas.height);
       ctx.save();ctx.setTransform(...matrix);ctx.transform(...m);

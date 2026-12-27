@@ -13,7 +13,7 @@ async function run(){
   if(marker<0)throw Error("Build the browser copy using node bundle.mjs");
   const helper=read("driver.js").replace('download("report.json",JSON.stringify(result))','window.benchResult=result');
   const sparse=process.argv[3]==="sparse";
-  const job="\n;(()=>{\n"+helper+"\nasync function runTest(){\n"+read(sparse?"sparse.js":"scrub.js")+"\n}\n})();\n";
+  const job="\n;(()=>{\n"+helper+"\nasync function runTest(){\n"+read(sparse?"sparse.js":process.argv[3]==="vfx"?"vfx.js":"scrub.js")+"\n}\n})();\n";
   fs.writeFileSync(path.join(dir,"web-bundle.js"),bundle.slice(0,marker)+job+bundle.slice(marker));
   for(const file of ["browser.html","style.css","motion-manga.png"])
     fs.copyFileSync(path.join(root,file),path.join(dir,file));
@@ -39,12 +39,31 @@ async function run(){
     const report=await page("window.benchResult");
     if(!report)continue;
     if(report.error)throw Error(report.error+" "+report.stack);
+    for(const [image,scene,metric] of [["preview","scene","meanChannelError"],["gradePreview","gradeScene","gradeError"],["nestedPreview","nestedScene","nestedError"]]){
+      if(!report[image])continue;
+      const {decodeRaster,renderFrames}=await import("../../src/renderer.js");
+      const preview=decodeRaster(Buffer.from(report[image].split(",")[1],"base64")).data;
+      const rendered=renderFrames(report[scene],300,false).next().value.data;
+      let error=0;
+      for(let j=0;j<preview.length;j++)error+=Math.abs(preview[j]-rendered[j]);
+      report[metric]=error/preview.length;
+      if(!(report[metric]<1))throw Error("VFX preview mismatch "+report[metric]);
+      delete report[image];delete report[scene];
+    }
     await page("window.initialWidth=innerWidth");
     viewport(1024,720);
     await sleep(350);
     if(!await page("innerWidth===1024&&initialWidth===1280"))throw Error("Window resize failed");
     const {webgl,gpu_compositing,rasterization}=app.getGPUFeatureStatus();
-    console.log(JSON.stringify({webgl,gpu_compositing,rasterization,workingSetMiB:memory(),peakMiB:peaks,...report}));
+    // Enabled WebGL alone can also mean a software adapter. Report the renderer string.
+    const {auxAttributes={}}=await app.getGPUInfo("complete");
+    const glRenderer=auxAttributes.glRenderer||await page(`(()=>{
+      const gl=document.createElement("canvas").getContext("webgl2");
+      const info=gl?.getExtension("WEBGL_debug_renderer_info");
+      return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):null;
+    })()`);
+    const softwareRendering=auxAttributes.softwareRendering??null;
+    console.log(JSON.stringify({webgl,gpu_compositing,rasterization,glRenderer,softwareRendering,workingSetMiB:memory(),peakMiB:peaks,...report}));
     return;
   }
   throw Error("No benchmark result");

@@ -9,7 +9,8 @@ export const lessons=[
   ["◇ Set key","Keyframe và Graph Editor","Đặt hai key ở hai thời điểm cùng kênh. Mở Graph rồi kéo dọc một điểm."],
   ["Puppet Pin","Puppet Pin và chuyển động phụ","Chọn Puppet Pin, nhấp lên tóc rồi kéo pin ở thời điểm khác. Về đầu timeline, chọn Animation rồi Secondary motion."],
   ["Composition","Composition, Camera và Audio","Mở Composition, tạo composition con. Chọn Compositing, đặt key camera. Dùng File → Import audio thêm âm thanh."],
-  ["Export","Xuất video","Chọn Export → Render MP4. Bản web dùng Save JSON for FFmpeg rồi chạy manga render trên máy."]
+  ["Export","Xuất video","Chọn Export → Render MP4. Bản web dùng Save JSON for FFmpeg rồi chạy manga render trên máy."],
+  ["Energy Aura","VFX Studio","Chọn Energy Aura cho lớp Hair. Bấm ◇ cạnh intensity, tua tới 1 giây rồi kéo thanh intensity để tạo khóa thứ hai. Dùng Bỏ qua để so sánh."]
 ];
 export function practiceCanvas(){
   const canvas=document.createElement("canvas");
@@ -34,4 +35,10 @@ export function practiceCanvas(){
   c.lineWidth=2;c.strokeStyle="#dcdfed";
   shape("M271 158 Q264 92 334 68 M293 132 Q312 81 354 74 M428 77 Q474 92 485 147");
   return canvas;
+}
+
+export function lessonHint(i,language){
+  if(i===10&&language!=="Tiếng Việt")
+    return "Add Energy Aura to Hair. Click the diamond beside intensity. Move to 1 second and drag intensity to set a second key. Compare with Bypass.";
+  return lessons[i][2];
 }

@@ -1,6 +1,6 @@
 # AnimationApp user guide
 
-[Installation](downloads.md) · [Character workspace](character.md) · [Detailed Vietnamese manual and CLI examples](guide.vi.md)
+[Installation](downloads.md) · [Character workspace](character.md) · [VFX Studio](vfx.md) · [Detailed Vietnamese manual and CLI examples](guide.vi.md)
 
 ## Create a project
 

@@ -16,4 +16,8 @@ tar -xzf "$d/AnimationApp-media-source.tar.gz" -C "$dir"
 cmp "$dir/packaging/media.sh" packaging/media.sh
 cmp "$dir/packaging/media.sha256" packaging/media.sha256
 (cd "$dir/build/media-src" && sha256sum -c ../../packaging/media.sha256)
+for module in src/vfx*.js; do
+  cmp "$module" "$dir/usr/lib/animationapp/resources/studio/$module"
+done
+node tests/vfx-media.mjs "$dir/usr/lib/animationapp/resources/media/ffmpeg"
 bash tests/media.sh "$dir/usr/lib/animationapp/resources/media/ffmpeg"

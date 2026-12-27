@@ -1,3 +1,6 @@
+import { previewSource, clearVideoPreview } from "./vfx-assets.js";
+import { workspace, dropTarget, previewTrial, clearTrial, placePoint } from "./vfx-ui.js";
+import { parameter } from "./vfx-model.js";
 import { cacheRange } from "./preview-range.js";
 import { watchExports } from "./export-panel.js";
 import { characterPanel } from "./character-panel.js";
@@ -6,10 +9,10 @@ import { precompose, splitTime, stretch, copyKeys, pasteKeys, maskFrame, capture
 import { createHome, tr } from "./home.js";
 import { library, prefs, applyPrefs } from "./library.js";
 import { icon } from "./icons.js";
-import { lessons, practiceCanvas } from "./lessons.js";
+import { lessons, practiceCanvas, lessonHint } from "./lessons.js";
 import { removeLayers, duplicateLayers, arrange, makeGroup } from "./layer-ops.js";
 import { filterMask, wand, maskWorkers } from "./mask-jobs.js";
-import { drawList } from "./composite.js";
+import { drawList, drawSources } from "./composite.js";
 import { createStage } from "./canvas-stage.js";
 import { thumbnailCache } from "./thumbnails.js";
 import { copyState, alphaBounds } from "./raster-data.js";
@@ -218,7 +221,7 @@ function setKey() {
   const l = current();
   if(!l)return;
   change(()=>{
-    const targets=multi.size&&l!==p.camera?group():[l];
+    const targets=!prop.startsWith("fx:")&&multi.size&&l!==p.camera?group():[l];
     for(const n of targets)key(n,t,prop,val(n,t,prop),ease);
   });
   if(l===p.camera)progress("camera");
@@ -295,6 +298,15 @@ let renderer, pinned = true, triple = false, isolation = "All", display = "Image
 let previewZoom = 1, previewPan = [0, 0], maskTool = "Polygon", rigTool = "Pivot";
 let strokeCanvas, painting = false, finishStroke, cancelGesture, sample, pendingFrame;
 const settings = { size: 18, color: "#202020", tolerance: 24, offset: [0, 0], subtract: false, radius: 2 };
+const mediaCache=new WeakMap();
+function mediaPixels(img){
+  if(!mediaCache.has(img)){
+    const c=surface(img);
+    c.drawImage(img,0,0);
+    mediaCache.set(img,{w:img.width,h:img.height,data:c.getImageData(0,0,img.width,img.height).data});
+  }
+  return mediaCache.get(img);
+}
 function imageFor(src) {
   if (!src) return;
   if (!cache.has(src)) {
@@ -921,7 +933,7 @@ function releaseResources(){
   rangeJob++;cachedRange=null;
   for(const im of cache.values())im.onload=null;
   pinSurfaces.length=0;
-  cache.clear();thumbnails.prune([]);stageRenderer.clear();isolatedRenderer.clear();effectPreview=null;
+  clearVideoPreview();cache.clear();thumbnails.prune([]);stageRenderer.clear();isolatedRenderer.clear();effectPreview=null;
   renderer?.dispose?.();renderer=null;
   previousPreview=animationPreview=draftContext=strokeCanvas=null;
   maps=new WeakMap();
@@ -1011,7 +1023,15 @@ async function poster(doc){
     try{if(!im.getContext&&!im.naturalWidth)await im.decode()}catch{return}
     return im;
   }
-  for(const op of list){
+  for(const op of drawSources(list)){
+    for(const fx of op.fx||[]){
+      if(fx.mask)fx.mask.image=await decode(fx.mask.src);
+      if(fx.asset?.frames){
+        const image=await decode(fx.asset.frames[fx.index]);
+        if(image)fx.media=mediaPixels(image);
+      }
+    }
+    if(op.adjustment)continue;
     op.image=pinnedImage(await decode(op.src),op.pin);
     if(op.matte)op.matte.image=await decode(op.matte.src);
   }
@@ -1513,7 +1533,7 @@ function pinDrag(l,at){
 let lesson=-1,guideVisible=true,goals=new Set(),lessonDone=false;
 function progress(action){
   if(lesson<0||lessonDone)return;
-  const required=[["fit"],["load"],["pen"],["repair"],["pivot"],["parent"],["key","graph"],["pin","follow"],["composition","camera","audio"],["export"]][lesson];
+  const required=[["fit"],["load"],["pen"],["repair"],["pivot"],["parent"],["key","graph"],["pin","follow"],["composition","camera","audio"],["export"],[]][lesson];
   if(!required.includes(action))return;
   goals.add(action);lessonDone=required.every(k=>goals.has(k));renderLesson();
 }
@@ -1534,6 +1554,7 @@ function practice(i){
   enter(q,null,false);
   lesson=i;guideVisible=true;goals.clear();lessonDone=false;
   mode=i===2||i===3?"Masking":[4,5,7].includes(i)?"Rigging":"Animation";
+  if(i===10){mode="VFX";id=q.layers[0].id;pinned=false;triple=false;isolation="All";tool="Move"}
   if(i===3)id=base.id;
   maskTool=i===2?"Bézier":i===3?"Clone":prefs.tool;
   rigTool="Pivot";refresh();
@@ -1546,10 +1567,18 @@ function renderLesson(){
   if(lesson<0)return;
   card.replaceChildren();
   if(!guideVisible){button(card,"Hướng dẫn",()=>{guideVisible=true;renderLesson()});return}
-  const [tool,title,hint]=lessons[lesson];
-  element(card,"strong",(lesson+1)+" / 10 · "+title);
+  const [tool,title]=lessons[lesson];
+  const hint=lessonHint(lesson,prefs.language);
+  if(lesson===10){
+    const hair=p.layers.find(n=>n.name==="Hair");
+    const aura=hair?.effects?.find(f=>f.type==="Energy Aura");
+    const track=aura&&hair.tracks["fx:"+aura.id+":intensity"];
+    lessonDone=!!track?.some(k=>k.value!==track[0].value);
+    if(aura)goals.add("aura");else goals.delete("aura");
+  }
+  element(card,"strong",(lesson+1)+" / "+lessons.length+" · "+title);
   element(card,"p",lessonDone?"✓ Hoàn thành":hint);
-  const focus=lesson===6&&goals.has("key")?"Graph":lesson===7&&goals.has("pin")?"Animation":
+  const focus=lesson===10&&goals.has("aura")?"intensity":lesson===6&&goals.has("key")?"Graph":lesson===7&&goals.has("pin")?"Animation":
     lesson===8&&goals.has("composition")?(goals.has("camera")?"File":"Compositing"):tool;
   const target=[...document.querySelectorAll("#right button,#right label,#left button,#transport button,#modes button,#menus button")].find(el=>el.dataset.name===focus||el.textContent.trim()===tr(focus)||el.firstChild?.textContent.trim()===tr(focus));
   if(!lessonDone&&target){target.classList.add("guide");if(target.closest("#right"))target.scrollIntoView({block:"nearest"})}
@@ -1559,7 +1588,7 @@ function renderLesson(){
   });
   button(card,"Ẩn",()=>{guideVisible=false;renderLesson()});
   button(card,"Learn",()=>goHome("Learn"));
-  if(lesson<9)button(card,lessonDone?"Tiếp":"Bỏ qua",async()=>{if(await canLeave())practice(lesson+1)},lessonDone);
+  if(lesson<lessons.length-1)button(card,lessonDone?"Tiếp":"Bỏ qua",async()=>{if(await canLeave())practice(lesson+1)},lessonDone);
 }
 const menus = {
   Composition:{
@@ -1617,7 +1646,7 @@ const menus = {
     "Play / Pause": playback,
     "Cache Work Area":()=>prepareRange(),
     "Cache selected keys":()=>prepareRange(true),
-    "Clear RAM preview":()=>{rangeJob++;cachedRange=null;stageRenderer.clear();cacheBar.hidden=true},
+    "Clear RAM preview":()=>{rangeJob++;cachedRange=null;clearVideoPreview();stageRenderer.clear();cacheBar.hidden=true},
     "Set key   K": setKey,
     "Remove key": deleteKey,
     "Auto rig": () => change(() => rig(p, t)),
@@ -1872,9 +1901,12 @@ button($("menus"), "Search", palette).title = "Command Palette · Ctrl+P";
 
 button($("menus"), "Recovery", () => browse("history")).id = "recovery";
 element($("menus"), "small", "Untitled","status").id="saveState";
+const fxSliders=new Map();
 function refresh() {
   if(atHome)return;
   clearGuide();
+  clearTrial();fxSliders.clear();view.ondrop=view.ondragover=null;
+  if(prop.startsWith("fx:")&&(mode!=="VFX"||!current()||!parameter(current(),prop)))prop="rotation";
   timelineDirty=true;readouts.clear();easingField=null;
   persist(); $("peek").hidden = true;$("peek").removeAttribute?.("src");
   const left = $("left"),
@@ -1882,12 +1914,13 @@ function refresh() {
     l = current();
   for (const n of [left, right, $("modes"), $("transport")])
     n.replaceChildren();
-  for (const m of ["Masking", "Character", "Rigging", "Animation", "Compositing"])
+  for (const m of ["Masking", "Character", "Rigging", "Animation", "VFX", "Compositing"])
     button(
       $("modes"),
       m,
       () => {
         if(m==="Character"&&points.length)finishPath();
+        if(m==="VFX"){pinned=false;triple=false;isolation="All";tool="Move";multi.clear()}
         mode = m;
         if(m==="Character"){pinned=true;triple=false;isolation="All"}
         if (mode === "Compositing") multi.clear();
@@ -1904,7 +1937,13 @@ function refresh() {
     "h3",
     (p.scenes ? "Scenes" : "Scene 01") + "  ·  " + p.w + " × " + p.h,
   );
-  storyboard(left);
+  let addFx;
+  if(mode==="VFX"){
+    addFx=workspace({p,l,left,right,panel,dialog,current,valid:(target=l)=>!atHome&&current()===target&&mode==="VFX",element,button,row,field,change,refresh,draw,now:()=>t,
+      choose:k=>{prop=k;timelineDirty=true},prop,readouts,sliders:fxSliders,prefs,popup,view,
+      activate:n=>{id=n.id;multi.clear()},snapshot,record,redraw:queueDraw});
+    selectionTools(right);
+  }else storyboard(left);
   const tools = row(left);
   if(compPath.length)button(tools,"‹ Parent comp",()=>navigateComposition(compPath.slice(0,-1)));
   button(tools,"Fit",()=>{fit();progress("fit")});
@@ -1928,6 +1967,7 @@ function refresh() {
   button(heading,"⋯",e=>layerMenu(e,current())).title="Layer actions";
   function layerRow(n,parent) {
     const r = element(parent, "div", "", "layer"+(l===n||multi.has(n.id)?" selected":"")+(n.hidden?" muted":"")+(n.locked?" locked":""));
+    if(addFx)dropTarget(r,n,addFx);
     r.oncontextmenu=e=>layerMenu(e,n);
     const visible=button(r,"",()=>change(()=>n.hidden=!n.hidden));
     visible.title=n.hidden?"Show Layer":"Hide Layer";
@@ -1998,7 +2038,7 @@ function refresh() {
   }else for(const n of p.layers)layerRow(n,left);
   thumbnails.prune(p.layers);
   if(mode==="Character")characters.panel(right);
-  else inspector(right,l);
+  else if(mode!=="VFX")inspector(right,l);
   transport();
 }
 function inspector(right,l){
@@ -2280,14 +2320,27 @@ function drawFrame(frameTime) {
   }else{
     const solo=!showAll && isolation==="Solo";
     const ghost=!showAll && isolation==="Ghost";
-    const previewDoc=mode==="Character"?characters.scene(p):p;
+    const previewDoc=mode==="Character"?characters.scene(p):mode==="VFX"?previewTrial(p):p;
     list=drawList(previewDoc,frameTime,previewDoc===p?atTime:framePose(previewDoc,frameTime),solo||ghost||painting)
       .filter(op=>!solo||(op.owner||op.layer)===l);
-    for(const op of list){
+    if(ghost)for(const op of list)if((op.owner||op.layer)!==l)op.alpha*=.2;
+    for(const op of drawSources(list)){
       live.add(op.src);
-      if(ghost&&op.layer!==l)op.alpha*=.2;
+      if(op.fx)for(const fx of op.fx)if(fx.mask){
+        live.add(fx.mask.src);fx.mask.image=imageFor(fx.mask.src);
+      }
+      if(op.fx)for(const fx of op.fx)if(fx.asset){
+        const url=previewSource(fx,queueDraw,ratio);
+        if(url){
+          live.add(url);
+          const img=imageFor(url);
+          if(img)fx.media=mediaPixels(img);
+        }
+      }
+      if(op.adjustment)continue;
       op.dynamic=!!(op.layer===l&&painting&&strokeCanvas);
       op.image=op.dynamic?strokeCanvas:pinnedImage(imageFor(op.src),op.pin,pinned&&op.layer===l?null:pool);
+      if(op.fx){op.editingPixels=op.dynamic;op.dynamic=true}
       if(op.matte){live.add(op.matte.src);op.matte.image=imageFor(op.matte.src)}
     }
   }
@@ -2416,6 +2469,8 @@ function drawFrame(frameTime) {
     if(input===document.activeElement)continue;
     const v=+val(l,t,channel).toFixed(3);
     if(+input.value!==v)input.value=v;
+    const slider=fxSliders.get(channel);
+    if(slider&&slider!==document.activeElement)slider.value=v;
   }
   if (finishStroke && mode === "Masking") return;
   const W=$("tracks").clientWidth;
@@ -2457,7 +2512,7 @@ function drawTimeline(l,W,H){
       min = Math.min(...values, 0),
       max = Math.max(...values, 1);
     const Y = (v) => H - 17 - ((H - 55) * (v - min)) / (max - min);
-    g.fillText(prop + (speedGraph ? " / s" : ""), 12, 20);
+    g.fillText(prop.split(":").at(-1) + (speedGraph ? " / s" : ""), 12, 20);
     g.fillText(max, 98, 42);
     g.fillText(min, 98, H - 12);
     g.beginPath();
@@ -2604,6 +2659,7 @@ timeline.onpointerdown = (e) => {
               ? Math.max(0, Math.min(100, value))
               : value;
         timelineDirty=true;
+        if(prop.startsWith("fx:"))hit.value=val(current(),t,prop);
         if (prop === "rotation" && current().limits) hit.value = val(current(), t, prop);
         draw();
       };
@@ -2736,6 +2792,10 @@ view.onpointerdown = (e) => {
   if (!l || l.locked) return;
   if (mode === "Masking") {
     if (l.src) beginMask(l, e);
+    return;
+  }
+  if(mode==="VFX"){
+    if(placePoint(p,l,t,at,change))view.style.cursor="";
     return;
   }
   if(mode==="Character")return;
@@ -2993,7 +3053,7 @@ async function control(cmd, args = [], payload) {
       break;
     }
     case "mode":
-      if (!["Masking", "Character", "Rigging", "Animation", "Compositing"].includes(arg))
+      if (!["Masking", "Character", "Rigging", "Animation", "VFX", "Compositing"].includes(arg))
         throw Error("Invalid mode");
       mode = arg;
       points = [];

@@ -5,8 +5,8 @@ import {createHash,randomUUID} from "node:crypto";
 import {validate} from "./engine.js";
 
 const digest=data=>createHash("sha256").update(data).digest("hex");
-const media=/^data:(image\/png|audio\/(?:mpeg|wav|ogg|mp4));base64,/;
-const asset=/^assets\/([a-f0-9]{64})\.(png|mpeg|wav|ogg|mp4)$/;
+const media=/^data:(image\/png|audio\/(?:mpeg|wav|ogg|mp4)|video\/(?:mp4|webm|quicktime|gif));base64,/;
+const asset=/^assets\/([a-f0-9]{64})\.(png|mpeg|wav|ogg|mp4|vmp4|vwebm|vquicktime|vgif)$/;
 
 export function atomic(file,data,backup=false){
   const tmp=file+"."+randomUUID()+".tmp";
@@ -42,7 +42,8 @@ export function readProject(input){
     if(!fs.existsSync(src))throw Error("Missing "+ref);
     const bytes=fs.readFileSync(src);
     if(digest(bytes)!==hash)throw Error("Damaged "+ref);
-    const url="data:"+(ext==="png"?"image":"audio")+"/"+ext+";base64,"+bytes.toString("base64");
+    const type=ext.startsWith("v")?"video/"+ext.slice(1):ext==="png"?"image/png":"audio/"+ext;
+    const url="data:"+type+";base64,"+bytes.toString("base64");
     cache.set(ref,url);
     return url;
   });
@@ -67,7 +68,8 @@ export function writeProject(project,input,portable=false,backup=true){
     const type=media.exec(v);
     if(!type)return v;
     const bytes=Buffer.from(v.slice(type[0].length),"base64");
-    const hash=digest(bytes),ref="assets/"+hash+"."+type[1].split("/")[1];
+    const [kind,ext]=type[1].split("/");
+    const hash=digest(bytes),ref="assets/"+hash+"."+(kind==="video"?"v":"")+ext;
     const target=path.join(path.dirname(file),ref);
     safeDir(target);
     if(!fs.existsSync(target))atomic(target,bytes);

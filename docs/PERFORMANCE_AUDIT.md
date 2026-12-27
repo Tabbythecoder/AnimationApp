@@ -56,6 +56,20 @@ Resetting the frame limiter on every draw discarded the remainder between monito
 
 Timeline pointer events previously performed a full synchronous draw for each sample. The editor now snapshots snap targets, keeps the latest position and schedules one paint per animation frame. Auto adjusts the preview during slow scrubs. Release, cancellation and window blur clear pending work and restore the paused preview. Masking stays at full resolution.
 
+## VFX · #30
+
+- src/vfx.js từng trộn lại cả ảnh sau mỗi hiệu ứng kể cả khi kết quả thay thế hoàn toàn đầu vào. Bỏ lượt trộn thừa khi không có mặt nạ. Blur xử lý alpha trước và dùng lại bộ đệm ngang trên các kênh màu.
+- src/composite.js, src/vfx.js và src/ui.js so sánh tham số đã nội suy, transform, blend và opacity của các hiệu ứng tĩnh. Dùng lại bộ đệm nền hiện có. Tránh lưu tham chiếu Inspector làm chữ ký so sánh. Vẫn vẽ lại khi tô, dùng pin, matte, hạt, video, nguồn mask ngoài hoặc hiệu ứng phụ thuộc thời gian.
+- src/project-files.js lưu một bản media theo nội dung cho các lớp dùng chung trong project thư mục. src/vfx-assets.js tách vị trí đọc video theo hiệu ứng, chia sẻ lần đọc đang diễn ra nếu khớp nguồn, tốc độ và nhóm khung.
+- Kiểm tra bằng tests/vfx.mjs, tests/vfx-media.mjs, tests/vfx-bench.mjs và tests/perf/vfx.js. Xem số đo trong [kết quả](PERFORMANCE_RESULTS.md).
+
+### Video và composition lồng
+
+- Trong src/vfx-assets.js và src/vfx-media.js, số lô từng được giới hạn theo vị trí đọc. Khi có nhiều hiệu ứng, kích thước lô thay đổi theo độ phức tạp hình. Mỗi bộ đệm LRU mới giữ tối đa 128 lô và 64 MiB theo ước tính hai byte cho mỗi ký tự URL. Mỗi vị trí phát có thể giữ thêm một URL hiện tại. Con số này chưa bao gồm RAM của tiến trình giải mã, kết cấu GPU và các khung đang dùng.
+- src/ui.js truyền tỉ lệ preview vào bộ đọc video. FFmpeg thu nhỏ sau giải mã và trước nén PNG. Ảnh vẫn giữ tỉ lệ và tọa độ khi đặt tự do hay Fit to comp. Trình xuất luôn dùng nguồn gốc. Xóa bộ đệm khi đóng project và khi xóa RAM preview.
+- src/composite.js, src/canvas-stage.js, src/renderer.js và src/vfx.js giữ riêng nhóm có adjustment để màu không xuyên qua vùng trong suốt. Không dùng lại cache qua biên nhóm. Các nhóm này cần thêm bộ đệm theo kích thước đầu ra và độ sâu lồng.
+- Kiểm thử bằng tests/vfx-media.mjs, tests/vfx.mjs, tests/perf/vfx.js và tests/perf/vfx-4k.mjs. Xem số đo và giới hạn trong PERFORMANCE_RESULTS.md.
+
 ## Held frames, horizontal pans and sparse RGBA · #28
 
 - The export cache already avoids repainting identical frames. The raw pipe still carried 6.95 GiB for case G. `src/export-holds.js` maps track intervals and layer cuts to output ticks, including stepped keys, trimmed starts and the last frame. It caps each gap at two seconds and the filter at 64 terms. The plan is used only when at least 20% of frames can be omitted from the pipe. The renderer checks each omitted tick against its existing draw-list equality test. FFmpeg sets presentation timestamps and expands the holds at project FPS after colour conversion.

@@ -72,6 +72,7 @@ app.whenReady().then(async () => {
       _.senderFrame !== win.webContents.mainFrame
     )
       throw Error("Invalid sender");
+    if(cmd==="vfx-frames")return (await moduleAt("vfx-media.js")).framesAsync(data);
     if(cmd==="encoders")return scan();
     if(cmd==="cancel-export")return queue.cancel(data);
     if(cmd==="graphics")return app.getGPUFeatureStatus();

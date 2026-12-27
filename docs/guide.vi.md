@@ -201,3 +201,13 @@ Xem [tách và duyệt nhiều vùng, gắn khớp và điều khiển bằng Li
 Trên desktop, **Settings → Export → Check encoders** chạy thử FFmpeg cục bộ. CPU dùng Codec và Quality (CRF). Nếu chọn tên encoder cụ thể, tên đó quyết định codec và tham số chất lượng riêng. Khi gặp lỗi phần cứng, có thể chọn chạy lại bằng CPU. Fast ưu tiên tốc độ. Balanced giữ mặc định. High Quality dùng preset chậm hơn trên CPU. Master với CPU H.264 dùng CRF 0 và YUV 4:4:4, có thể không tương thích với một số trình phát. Chuyển đổi RGBA sang YUV có thể thay đổi màu. Master với codec khác dùng cấu hình High Quality.
 
 **Export → Work Area MP4** xuất từ đầu vùng làm việc tới trước mốc kết thúc. Mỗi lượt xuất dùng bản chụp tại lúc yêu cầu. Bạn có thể tiếp tục sửa và xếp thêm ba video vào hàng chờ. Bấm Cancel để hủy. Ứng dụng giữ tệp đích cũ cho tới khi mã hóa thành công. Chờ hoàn tất hoặc hủy hàng đợi trước khi thoát.
+
+## Hiệu ứng VFX
+
+Mở **Learn → VFX Studio → Practice** hoặc chọn lớp ảnh rồi chuyển sang **VFX**. Rê chuột để xem thử. Bấm tên hiệu ứng để thêm. Chọn **Eye Glow**, đặt điểm sáng trên canvas rồi bấm ◇ cạnh intensity. Đưa playhead đến mốc tiếp theo và kéo thanh trượt. Dùng Graph hoặc Velocity để chỉnh nhịp.
+
+Khi đặt lớp điều chỉnh trong composition con, màu nền và các lớp ở composition cha được giữ nguyên. Để chỉnh màu cả cảnh, thêm lớp điều chỉnh ở composition cha.
+
+Thả riêng một tệp WebP động vào thư viện VFX. Editor lưu các khung PNG theo thời lượng gốc. Dùng **rate** để đổi tốc độ và **Reverse** để phát ngược. Khi giảm độ phân giải preview, video có thể dùng ảnh thu nhỏ. Bản xuất vẫn đọc nguồn đầy đủ.
+
+Đặt lớp điều chỉnh bên dưới chữ để giữ chữ rõ. Kéo tiêu đề hiệu ứng để đổi thứ tự. Dùng **Bỏ qua** để đối chiếu với ảnh gốc. Nhập LUT màu bằng một tệp .cube hoặc kéo dãy PNG vào thư viện. Khi chuyển máy, sao chép cả thư mục project. Bản cũ có thể không mở được project đã thêm VFX. [Định dạng, giới hạn và hướng dẫn](vfx.md).

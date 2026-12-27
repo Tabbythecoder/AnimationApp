@@ -1,8 +1,8 @@
 const watchdog=setTimeout(()=>finish(Error("Timed out after lesson "+(result.completed||0))),8000);
 window.confirm=()=>true;
 await click("home","Learn");
-check($("home").querySelectorAll("article").length===10,"10 lessons");
-for(let i=0;i<10;i++){
+check($("home").querySelectorAll("article").length===11,"11 lessons");
+for(let i=0;i<11;i++){
   await $("home").querySelectorAll("article button")[i].onclick({});
   await loaded();
   check(lesson===i&&!$("lesson").hidden,"Practice "+i);
@@ -42,6 +42,17 @@ for(let i=0;i<10;i++){
     await click("menus","File");await click("popup","Import audio");HTMLInputElement.prototype.click=clickFile;
   }
   if(i===9){await click("menus","Export");await click("popup","Save JSON for FFmpeg")}
+  if(i===10){
+    check(mode==="VFX"&&current().name==="Hair","VFX practice starts on Hair");
+    await click("left","Energy Aura");
+    const controlRow=()=>[...document.querySelectorAll(".fxParam")].find(r=>r.querySelector("button").textContent==="intensity");
+    await controlRow().querySelector("button:last-child").onclick({});
+    check(!lessonDone,"One key cannot finish the practice");
+    await control("seek",["1000"]);
+    const slider=controlRow().querySelector("input[type=range]");
+    slider.value=120;
+    slider.dispatchEvent(new Event("input"));slider.dispatchEvent(new Event("change"));
+  }
   check(lessonDone,"Incomplete lesson "+i);
   result.completed=i+1;
   await click("lesson","Learn");

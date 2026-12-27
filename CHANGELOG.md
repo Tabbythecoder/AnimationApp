@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### [VFX Studio](https://github.com/Tabbythecoder/AnimationApp/issues/30)
+
+- Animate per-layer effects and adjustments with timeline keys, masks and reusable presets.
+- Import PNG sequences, video overlays and 3D color LUTs. See the [VFX guide](docs/vfx.md) for limits.
+- Reuse unchanged background effects in preview and CPU rendering.
+- Isolate nested adjustments and align overlays with the composition transform.
+- Preserve individual frame durations when importing animated WebP.
+- Decode lower resolution video previews with a bounded cache. Exports retain the original video resolution.
+
 ### [RAM preview](https://github.com/Tabbythecoder/AnimationApp/issues/13)
 
 - Pre-render the work area or a range of selected keys and see cached frames above the timeline.

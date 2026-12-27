@@ -57,7 +57,7 @@ jobs:
         run: choco install ffmpeg --yes --no-progress
       - run: ffmpeg -version
       - name: Core tests
-        run: node --test test.mjs tests/advanced.mjs tests/quality.mjs tests/projects.mjs
+        run: node --test test.mjs tests/advanced.mjs tests/quality.mjs tests/projects.mjs tests/vfx.mjs tests/vfx-media.mjs
       - name: CLI, live editor and video export
         if: runner.os == 'Linux'
         run: |
