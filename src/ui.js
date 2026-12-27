@@ -1062,7 +1062,7 @@ const save=()=>saveProject();
 function exportProject(cmd,exportArea=false){
   if(exportArea&&!p.workArea)throw Error("Set a work area first");
   const snapshot={...p,exportDir:prefs.output,codec:prefs.codec,quality:prefs.quality,
-    exportArea,exportEncoder:prefs.exportEncoder,exportPreset:prefs.exportPreset};
+    exportArea,exportEncoder:cmd==="webm-alpha"?"CPU":prefs.exportEncoder,exportPreset:prefs.exportPreset};
   if(prefs.exportEncoder==="CPU")return desktop.action(cmd,snapshot);
   const fixed=copyState(snapshot);
   return desktop.action(cmd,fixed).catch(error=>{
@@ -1663,6 +1663,11 @@ const menus = {
     "Render MP4": async () => {
       const path = await exportProject("render");
       if (path){progress("export");alert("Saved " + path)}
+    },
+    "Render transparent WebM": async()=>{
+      if(!await desktop.action("webm-alpha-support"))throw Error("This FFmpeg build cannot encode transparent VP9 WebM.");
+      const path=await exportProject("webm-alpha");
+      if(path)alert("Saved "+path+" · video only");
     },
   },
 };

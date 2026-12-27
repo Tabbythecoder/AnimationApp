@@ -147,3 +147,12 @@ await editor.click("transport", "Onion");
 await editor.click("transport", "▶|");
 assert.ok(editor.ids.get("clock").textContent.startsWith("0.033"));
 console.log("Curve editing, safe transform and frame step events passed");
+const exportCalls=[];
+const exportEditor=runEditor({action:async cmd=>{
+  exportCalls.push(cmd);
+  return cmd==="webm-alpha-support"?true:null;
+}});
+await exportEditor.click("menus","Export");
+await exportEditor.click("popup","Render transparent WebM");
+assert.deepEqual(exportCalls,["live-start","webm-alpha-support","webm-alpha"]);
+console.log("Transparent WebM export menu checks encoder support before starting");

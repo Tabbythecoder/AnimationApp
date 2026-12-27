@@ -5,12 +5,18 @@ import os from "node:os";
 import path from "node:path";
 import {add} from "../src/backend.js";
 import {exportQueue} from "../src/export-queue.js";
-import {probeEncoders,videoOptions} from "../src/video-encoding.js";
+import {probeEncoders,videoOptions,webmAlphaOptions,supportsWebMAlpha} from "../src/video-encoding.js";
 
 test("Encoder selection and actual CPU encode",async()=>{
   assert.ok((await probeEncoders()).includes("libx264"));
   assert.throws(()=>videoOptions("bad",16));
   assert.ok(!videoOptions("h264_nvenc",12).includes("-crf"));
+});
+test("Transparent VP9 settings are bounded and reported only after an encode probe",async()=>{
+  assert.throws(()=>webmAlphaOptions(41),/quality/);
+  assert.deepEqual(webmAlphaOptions(20).slice(-4),["-pix_fmt","yuva420p","-auto-alt-ref","0"]);
+  const supported=await supportsWebMAlpha();
+  assert.equal(typeof supported,"boolean");
 });
 test("Serial queue, active and pending cancellation, previous output preserved",async()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"anim-queue-"));
@@ -128,4 +134,15 @@ test("Isolated ink keeps straight RGBA even on an integer pan",async()=>{
   const image={w:1,h:1,data:Buffer.from([98,65,33,128]),bounds:{x:0,y:0,width:1,height:1}};
   composite(out,3,1,1,0,0,image,{m:[1,0,0,1,1,0],alpha:1,isolate:true});
   assert.deepEqual(out.subarray(4,8),image.data);
+});
+
+test("Transparent export composites alpha on the native-scale pan path",async()=>{
+  const {composite}=await import("../src/renderer.js");
+  const out=Buffer.alloc(4),image={w:1,h:1,data:Buffer.from([240,40,20,128]),bounds:{x:0,y:0,width:1,height:1}};
+  const op={m:[1,0,0,1,0,0],alpha:1,alphaOut:true};
+  composite(out,1,1,1,0,0,image,op);
+  assert.equal(out[3],128);
+  const overlay={...image,data:Buffer.from([20,80,240,128])};
+  composite(out,1,1,1,0,0,overlay,op);
+  assert.equal(out[3],192);
 });

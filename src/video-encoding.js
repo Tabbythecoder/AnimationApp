@@ -26,6 +26,12 @@ export function videoOptions(encoder,quality,preset="Balanced"){
   return [...args,"-pix_fmt","yuv420p"];
 }
 
+export function webmAlphaOptions(quality=16){
+  if(!Number.isInteger(quality)||quality<0||quality>40)throw Error("Invalid WebM quality");
+  return ["-c:v","libvpx-vp9","-threads","4","-deadline","good","-cpu-used","4",
+    "-row-mt","1","-crf",String(quality),"-b:v","0","-pix_fmt","yuva420p","-auto-alt-ref","0"];
+}
+
 function trial(args,input){
   return new Promise(resolve=>{
     const child=spawn(ffmpeg(),args,{windowsHide:true,timeout:8000,stdio:["pipe","pipe","pipe"]});
@@ -59,4 +65,13 @@ export async function probeEncoders(){
     if(test!==null)available.push(name);
   }
   return available;
+}
+
+// Exercise the exact transparent VP9 encoder and WebM muxer used by export.
+export async function supportsWebMAlpha(){
+  const listing=await trial(["-hide_banner","-encoders"]);
+  if(!listing||!/^\s*V\S{5}\s+libvpx-vp9\s/m.test(listing))return false;
+  const options=webmAlphaOptions(24);
+  return (await trial(["-v","error","-f","rawvideo","-pix_fmt","rgba","-s","8x8","-r","1","-i","pipe:0",
+    ...options,"-frames:v","2","-f","webm","pipe:1"],Buffer.alloc(8*8*4*2)))!==null;
 }
