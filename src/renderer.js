@@ -1,4 +1,5 @@
-import {videoOptions} from "./video-encoding.js";
+import {holdPlan} from "./export-holds.js";
+import {videoOptions,supportsHolds} from "./video-encoding.js";
 import {ffmpeg} from "./media.js";
 import {warp} from "./deformation.js";
 import { spawn } from "node:child_process";
@@ -38,14 +39,17 @@ function readPng(bytes,crop) {
           }); }
           catch { break; }
           if(raw.length!==size)break;
-          const data=unfilter(raw,w,h);
+          // For plain rows, scan alpha directly in the inflated PNG. Moving
+          // every row to strip a one-byte header is costly on sparse 4K pages.
+          const strided=crop && size>=1024*1024 && plainRows(raw,w);
+          const data=strided?raw.subarray(1):unfilter(raw,w,h);
           if(data){
             const image={w,h,data};
             if(!crop)return image;
-            const region=rasterRegion(image);
+            const region=rasterRegion(image,strided?4*w+1:4*w);
             // Only this private zlib output is disposable. Release it before
             // inflating the next layer, never detach a retained or caller buffer.
-            if(region.data!==data && size>=1024*1024 && raw.byteOffset===0)
+            if(region.data.buffer!==raw.buffer && size>=1024*1024 && raw.byteOffset===0)
               raw.buffer.transfer?.(0);
             return region;
           }
@@ -57,6 +61,11 @@ function readPng(bytes,crop) {
   }
   const image=decode(bytes);
   return crop?rasterRegion(image):image;
+}
+
+function plainRows(raw,w){
+  for(let i=0;i<raw.length;i+=4*w+1)if(raw[i]!==0)return false;
+  return true;
 }
 
 // PNG scanline filters, reconstructed in place with the filter bytes removed.
@@ -139,7 +148,33 @@ function outsideClip(masks,u,v){
   return false;
 }
 
-export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,rows,blend,matte,clips}){
+// At native scale a horizontal pan has exactly two taps on one source
+// row. Keep the same floating-point operation order, including at the edges.
+function panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha){
+  const {left,right,top,bottom}=rect;
+  for(let y=top;y<bottom;y++){
+    const row=y-dy+f-oy;
+    if(row<0||row>=h)continue;
+    const start=row*w;
+    for(let x=left;x<right;x++){
+      const u=x+.5-dx+e-.5;
+      const i=Math.floor(u),col=i-ox;
+      if(col < -1 || col>=w)continue;
+      const a=4*(start+col),b=a+4,t=u-i;
+      const l=col<0?0:(1-t)*alpha*data[a+3]/255;
+      const r=col+1>=w?0:t*alpha*data[b+3]/255;
+      if(!l&&!r)continue;
+      const z=(y*W+x)*4,base=1-(l+r);
+      for(let c=0;c<3;c++){
+        const value=(l?l*data[a+c]:0)+(r?r*data[b+c]:0);
+        out[z+c]=Math.round(value+out[z+c]*base);
+      }
+    }
+  }
+  return rect;
+}
+
+export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,rows,blend,matte,clips,isolate}){
   if(!bounds || !alpha)return;
   const [a,b,c,d,e,f]=inverse(m);
   const map=matte&&inverse(matte.m);
@@ -148,6 +183,9 @@ export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,r
   if(left>=right||top>=bottom)return;
   const masks=clips&&classifyClips(clips,rect,s,dx,dy);
   if(masks===null)return;
+  if(!isolate&&!masks?.length&&!matte&&!rows&&(!blend||blend==="normal")&&
+     s===1&&a===1&&!b&&!c&&d===1&&Number.isInteger(f)&&Number.isInteger(dy))
+    return panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha);
   for (let y = top; y < bottom; y++) {
     const v = (y + .5 - dy) / s;
     for (let x = left; x < right; x++) {
@@ -182,6 +220,13 @@ export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,r
         red += weight * data[z]; green += weight * data[z + 1]; blue += weight * data[z + 2];
       }
       const z = (y * W + x) * 4;
+      if(isolate){
+        if(opacity){
+          out[z]=Math.round(red/opacity);out[z+1]=Math.round(green/opacity);
+          out[z+2]=Math.round(blue/opacity);out[z+3]=Math.round(255*opacity);
+        }
+        continue;
+      }
       if(blend&&blend!=="normal"&&opacity){
         out[z]=blendChannel(blend,out[z],red,opacity);
         out[z+1]=blendChannel(blend,out[z+1],green,opacity);
@@ -197,14 +242,20 @@ export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,r
 }
 
 // Keep all geometry in source coordinates. Only the pixel buffer is local.
-function rasterRegion(im){
-  const {w,h,data}=im,bounds=alphaBounds(data,w,h);
+function rasterRegion(im,stride=4*im.w){
+  const {w,h,data}=im,bounds=alphaBounds(data,w,h,stride);
   if(!bounds)return {w:0,h:0,data:Buffer.alloc(0),bounds};
   const {x:ox,y:oy,width,height}=bounds;
-  if(width*height>=w*h*.8)return {data,w,h,bounds,ox:0,oy:0,sourceW:w,sourceH:h};
+  if(width*height>=w*h*.8){
+    if(stride!==4*w){
+      for(let y=1;y<h;y++)data.copy(data,y*4*w,y*stride,y*stride+4*w);
+      return {data:data.subarray(0,4*w*h),w,h,bounds,ox:0,oy:0,sourceW:w,sourceH:h};
+    }
+    return {data,w,h,bounds,ox:0,oy:0,sourceW:w,sourceH:h};
+  }
   const pixels=Buffer.allocUnsafe(width*height*4);
   for(let y=0;y<height;y++){
-    const start=((oy+y)*w+ox)*4;
+    const start=(oy+y)*stride+ox*4;
     pixels.set(data.subarray(start,start+width*4),y*width*4);
   }
   return {data:pixels,w:width,h:height,bounds,ox,oy,sourceW:w,sourceH:h};
@@ -307,7 +358,7 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
       repeated===next.length && fade===fadeAt(p,stamp(i+1));
     if(held){
       // The previous output already includes the fade. Share it read-only.
-      yield {data,w,h};
+      yield {data,w,h,repeated:true};
       list=next;
       held=reuseNext;
       continue;
@@ -362,8 +413,16 @@ export async function encode(p, output, time, audio, draft, options={}) {
   if(encoder.endsWith("_vaapi"))args.unshift(...settings.splice(0,2));
   args.push(...settings,"-movflags","+faststart",output);
   const total=Math.ceil((area?area[1]-area[0]:p.duration)*p.fps/1000);
-  if(audio)args.splice(-1,0,"-t",String(total/p.fps));
   const start=performance.now();
+  let plan=encoder==="libx264"||encoder==="libx265"?holdPlan(p,area?.[0]??0,total):null;
+  if(plan && !await supportsHolds())plan=null;
+  signal?.throwIfAborted();
+  if(plan){
+    const pixelFormat=settings[settings.indexOf("-pix_fmt")+1];
+    args.splice(-1,0,"-vf","format="+pixelFormat+","+plan.filter);
+  }
+  let transferred=0;
+  if(audio)args.splice(-1,0,"-t",String(total/p.fps));
   let frame=0,renderMs=0,pipeMs=0,last=-Infinity,diagnostics="";
   const proc=spawn(ffmpeg(),args,{windowsHide:true,stdio:["pipe","ignore","pipe"]});
   proc.stderr.on("data",chunk=>diagnostics=(diagnostics+chunk).slice(-1024));
@@ -379,7 +438,7 @@ export async function encode(p, output, time, audio, draft, options={}) {
     const elapsed=performance.now()-start;
     if(onProgress&&(done||elapsed-last>=200)){
       last=elapsed;
-      onProgress({frame,total,elapsed,renderMs,pipeMs,encoder,w,h,done});
+      onProgress({frame,total,transferred,elapsed,renderMs,pipeMs,encoder,w,h,done});
     }
   }
   try {
@@ -387,9 +446,16 @@ export async function encode(p, output, time, audio, draft, options={}) {
       signal?.throwIfAborted();
       if(failure)throw failure;
       const before=performance.now();
-      const {data}=frames.next().value;
+      const {data,repeated}=frames.next().value;
       const ready=performance.now();
       renderMs+=ready-before;
+      if(plan&&!plan.send[frame]){
+        // Never silently drop a changed draw list if new channels are added.
+        if(!repeated)throw Error("Unexpected change during a frame hold");
+        frame++;
+        continue;
+      }
+      transferred++;
       await new Promise((resolve,reject)=>proc.stdin.write(data,e=>e?reject(e):resolve()));
       pipeMs+=performance.now()-ready;
       frame++;

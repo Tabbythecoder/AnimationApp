@@ -23,6 +23,9 @@ assert.ok(p.audio.src.startsWith("data:audio/mpeg;base64,"));
 for(const codec of ["H.264","H.265"]){
   p.codec=codec;
   await render(p,path.join(dir,codec+".mp4"),null,null,true);
+  let stats;
+  await render({...p,duration:1000},path.join(dir,codec+"-hold.mp4"),null,null,true,{onProgress:s=>stats=s});
+  assert.ok(stats.done&&stats.transferred===2&&stats.frame===30);
 }
 JS
 for codec in H.264 H.265; do
@@ -30,5 +33,6 @@ for codec in H.264 H.265; do
   expected=h264
   if [[ "$codec" == H.265 ]]; then expected=hevc; fi
   test "$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=codec_name,nb_read_frames -of csv=p=0 "$file")" = "$expected,6"
+  test "$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=codec_name,nb_read_frames -of csv=p=0 "$dir/$codec-hold.mp4")" = "$expected,30"
   test "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$file")" = aac
 done

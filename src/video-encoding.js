@@ -39,6 +39,12 @@ function trial(args,input){
   });
 }
 
+// Older minimal builds can still export every frame without hold expansion.
+export async function supportsHolds(){
+  const filters=await trial(["-hide_banner","-filters"]);
+  return !!filters && /\ssetpts\s+V->V/.test(filters) && /\sfps\s+V->V/.test(filters);
+}
+
 // Exercise the same raw input, conversion and MP4 muxer as the real export.
 export async function probeEncoders(){
   const listing=await trial(["-hide_banner","-encoders"]);

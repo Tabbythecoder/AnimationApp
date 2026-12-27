@@ -70,7 +70,7 @@ cp COPYING.* LICENSE.md "$out/licenses/"
   --enable-parser=png,mjpeg,webp,aac,mpegaudio,flac,opus,vorbis \
   --enable-decoder=rawvideo,png,mjpeg,webp,mp3,mp3float,flac,vorbis,opus,aac,alac,pcm_* \
   --enable-encoder=libx264,libx265,libmp3lame,aac,pcm_s16le,png,pam \
-  --enable-muxer=mp4,mp3,pcm_s16le,image2pipe --enable-filter=aresample,scale,format,aformat,volume,apad,anull,null,trim,atrim,transpose,hflip,vflip \
+  --enable-muxer=mp4,mp3,pcm_s16le,image2pipe --enable-filter=setpts,fps,aresample,scale,format,aformat,volume,apad,anull,null,trim,atrim,transpose,hflip,vflip \
   || { grep -E "undefined reference|cannot find|fatal error:|ERROR:" ffbuild/config.log | tail -55; exit 1; }
 make -j"$jobs" "ffmpeg$suffix"
 install -m755 "ffmpeg$suffix" "$out/ffmpeg$suffix"
