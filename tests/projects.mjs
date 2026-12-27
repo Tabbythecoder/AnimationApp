@@ -1,5 +1,5 @@
 import {checkOutline} from "../src/character-data.js";
-import {createCharacter,proposeRig,applyJoints,trial,animatePart} from "../src/character.js";
+import {createCharacter,proposeRig,applyJoints,trial,animatePart,setupProgress} from "../src/character.js";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -132,6 +132,10 @@ test("Character IDs, proposed masks and rig survive portable saves without chang
   c.src=base.src;
   c.parts.push({id:"part",name:"Hair",role:"Front Hair",mask:data(120),enabled:true,
     points:[[0,0],[6,0],[6,6]],pivot:[2,3],box:base.box});
+  c.setup={analyzed:true};
+  assert.equal(setupProgress(p,c).review,"review");
+  const stale={...c,src:data(7)};
+  assert.equal(setupProgress(p,stale).review,"error");
   writeProject(p,dir,true);
   assert.deepEqual(readProject(dir).characters,p.characters);
   assert.throws(()=>checkOutline([[1,2],[1,5],[6,NaN]]));
@@ -155,13 +159,27 @@ test("Bent arm keeps approved elbow, rejects cycles, cross-character parents and
   const preview=trial(p,c,{id:lower.id,angle:20},0);
   assert.equal(preview.copy.layers[1].tracks.rotation.length,3);
   assert.equal(lower.tracks.rotation,undefined);
+  assert.equal(setupProgress(p,c).edit,"review");
+  assert.equal(setupProgress(p,c,true).test,"review");
+  assert.equal(setupProgress(p,c).apply,"pending");
   applyJoints(p,c,0);
+  assert.equal(setupProgress(p,c).edit,"done");
+  assert.equal(setupProgress(p,other).edit,"pending");
   assert.equal(hand.parent,lower.id);
   assert.equal(lower.parent,upper.id);
   assert.deepEqual([lower.px,lower.py],[2,5]);
   assert.deepEqual(pose(p,hand,0).m,before);
   animatePart(p,c,{id:lower.id,angle:20},0);
   assert.deepEqual(lower.tracks,preview.copy.layers[1].tracks);
+  assert.equal(setupProgress(p,c).apply,"done");
+  assert.equal(setupProgress(p,c).test,"pending");
+  const copy=structuredClone(p),changed=copy.characters[0];
+  copy.layers[0].parent=null;
+  copy.layers[1].tracks.rotation.pop();
+  assert.equal(setupProgress(copy,changed).edit,"review");
+  assert.equal(setupProgress(copy,changed).apply,"review");
+  changed.setup.motion.start=-1;
+  assert.throws(()=>validate(copy),/progress/);
   assert.throws(()=>animatePart(p,c,{id:lower.id},200),/overlap/);
   assert.throws(()=>animatePart(p,c,{id:b.id},0));
   assert.equal(JSON.stringify(b),initial);

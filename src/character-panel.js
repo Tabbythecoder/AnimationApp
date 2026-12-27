@@ -1,14 +1,47 @@
-import { byId, members, createCharacter, inspectCharacter, proposeRig, applyJoints, animatePart, trial, editPin } from "./character.js";
+import { byId, members, setupProgress, createCharacter, inspectCharacter, proposeRig, applyJoints, animatePart, trial, editPin } from "./character.js";
 import { jointCheck } from "./studio.js";
 import { roles, commands, validName } from "./character-data.js";
 import { fromPaths, fromSelection, prepareCut, decodePart, mergeParts, palette, analyze, splitPart } from "./part-proposals.js";
 
 
+const steps={
+  analyze:"Analyze character",select:"Select character",separate:"Separate parts",review:"Review layers",
+  fill:"Fill missing areas",generate:"Generate rig",edit:"Edit rig",mesh:"Generate mesh",
+  test:"Test animation",apply:"Apply animation"
+};
+const labels={pending:"Not started",busy:"Processing…",review:"Needs review",done:"Complete",error:"Error"};
+const actions={
+  "analyze-character":"analyze","accept-parts":"review","reject-parts":"review",
+  "propose-rig":"generate","apply-rig":"edit","generate-mesh":"mesh","test-rig":"test","apply-motion":"apply"
+};
 export function characterPanel(api){
+  let expanded=false,display;
+  function progress(box,p,c,testing,version,state){
+    const details=element(box,"details","","setupProgress");
+    details.open=expanded;
+    details.ontoggle=()=>{if(details.isConnected)expanded=details.open};
+    element(details,"summary","Setup progress");
+    const values=setupProgress(p,c,testing),rows={};
+    function show(k,value){
+      rows[k].className="step-"+value;
+      rows[k].textContent=api.tr(labels[value]);
+    }
+    for(const [k,title] of Object.entries(steps)){
+      const line=element(details,"div","","step-"+k);
+      element(line,"span",api.tr(title));
+      rows[k]=element(line,"span");
+      show(k,values[k]);
+    }
+    display=(id,v,k,value,message)=>{
+      if(id!==c.id||v!==version||!details.isConnected)return;
+      if(k)show(k,value);
+      state.textContent=api.tr(message);
+    };
+  }
   const {element,row,button,field,change,refresh,focus}=api;
   let active,selected,editing,splitting,preview,detail="Standard",working=false,role="Head",angle=8;
   const actor=p=>p.characters?.find(n=>n.id===active)??p.characters?.[0];
-  function reset(){active=selected=editing=splitting=preview=undefined}
+  function reset(){active=selected=editing=splitting=preview=display=undefined}
   function selectMember(layer){
     if(layer?.characterId&&layer.characterId!==active){reset();active=layer.characterId}
   }
@@ -60,7 +93,7 @@ export function characterPanel(api){
     const c=p.characters?.find(x=>x.id===id);
     if(!c)throw Error("Unknown character");
     const source=byId(p,c.sourceId),layers=members(p,c);
-    const inspect=()=>inspectCharacter(p,c);
+    const inspect=()=>inspectCharacter(p,c,preview?.actor===c.id&&preview.version===api.state().version);
     if(["character-inspect","review-parts","inspect-rig"].includes(cmd))return inspect();
     if(cmd==="inspect-motion")return {preview:preview?.actor===c.id?preview.motion:null,layers:inspect().layers};
     if(cmd==="inspect-coverage"||cmd==="detect-gaps"){
@@ -86,7 +119,10 @@ export function characterPanel(api){
     try{
       if(cmd==="propose-parts"||cmd==="analyze-character"){
         const proposals=cmd==="analyze-character"?await analyze(p,c,detail):await fromPaths(p,c,payload);
-        commit(()=>{c.parts.push(...proposals);c.src=source.src;selected=proposals[0].id});
+        commit(()=>{
+          c.parts.push(...proposals);c.src=source.src;selected=proposals[0].id;
+          if(cmd==="analyze-character")(c.setup??={}).analyzed=true;
+        });
       }else if(cmd==="accept-parts"||cmd==="reject-parts"){
         const ids=rest.length?rest:c.parts.filter(a=>cmd==="reject-parts"||a.enabled).map(a=>a.id);
         if(!ids.length||ids.some(k=>!c.parts.some(a=>a.id===k)))throw Error("Choose proposed parts");
@@ -121,7 +157,7 @@ export function characterPanel(api){
         if(!options)throw Error("Test animation first");
         commit(()=>{
           if(c.rig)applyJoints(p,c,payload?t:options.start);
-          animatePart(p,c,options,payload?t:options.start);
+          animatePart(p,c,options,payload?t:options.start,!payload);
         },options.id);
       }else throw Error("Unsupported character action");
       return inspect();
@@ -154,11 +190,12 @@ export function characterPanel(api){
   function panel(right){
     const {p,l,version}=api.state();
     const c=actor(p);
+    display=undefined;
     const box=element(right,"section","","characterSetup");
     element(box,"h3","Character Setup");
     const tools=row(box);
     if(l?.src&&!l.characterId)button(tools,"New character",()=>run("character-create",[l.id]));
-    if(!c){element(box,"p",l?.src?"Create a character from this layer.":"Select an image layer.");return}
+    if(!c){element(box,"p",api.tr(l?.src?"Create a character from this layer.":"Select an image layer."));return}
     field(box,"Character",c.id,id=>run("character-select",[id]),p.characters.map(a=>[a.id,a.name]));
     field(box,"Name",c.name,v=>change(()=>{if(!validName(v))throw Error("Enter a name");c.name=v}));
     const source=byId(p,c.sourceId),nodes=members(p,c);
@@ -166,12 +203,16 @@ export function characterPanel(api){
     state.setAttribute?.("role","status");
     state.textContent=api.tr(preview?.version===version&&preview.actor===c.id?"Preview · unsaved":
       c.parts.length?"Review masks":c.rig?"Review joints":nodes.length?"Layers ready":"Choose regions");
+    progress(box,p,c,preview?.actor===c.id&&preview.version===version,version,state);
     const action=(r,text,cmd,...args)=>button(r,text,async e=>{
       const b=e?.currentTarget;
       if(b){b.disabled=true;b.textContent="…"}
-      state.textContent=api.tr("Processing…");
-      try{await run(cmd,[c.id,...args])}
-      catch(error){state.textContent=error.message;throw error}
+      const step=actions[cmd];
+      display?.(c.id,version,step,"busy","Processing…");
+      try{
+        if(cmd==="test-rig")await run(cmd,[c.id],{id:args[0],angle});
+        else await run(cmd,[c.id,...args]);
+      }catch(error){display?.(c.id,version,step,"error",error.message);throw error}
       finally{if(b){b.disabled=false;b.textContent=api.tr(text)}}
     });
     if(source){
@@ -185,11 +226,14 @@ export function characterPanel(api){
       const r=row(box);
       button(r,"Separate parts",()=>{editing=splitting=undefined;focus(source.id,"Masking")});
       button(r,"Fill missing areas",()=>api.paint(source));
+      if(nodes.length)button(r,c.setup?.fillReviewed?"Reopen fill review":"Mark fill reviewed",()=>change(()=>{
+        c.setup??={};c.setup.fillReviewed=!c.setup.fillReviewed;
+      }));
     }
     if(c.parts.length){
       const review=element(box,"h3","Review layers");
       review.textContent+=" · "+c.parts.filter(a=>a.enabled).length+"/"+c.parts.length;
-      if(source?.src!==c.src)element(box,"p","Source changed. Reset proposals.");
+      if(source?.src!==c.src)element(box,"p",api.tr("Source changed. Reset proposals."));
       const a=c.parts.find(x=>x.id===selected)??c.parts[0];
       const original=decodePart(c.src);
       c.parts.forEach((part,i)=>{
@@ -270,7 +314,7 @@ export function characterPanel(api){
       button(buttons,"Cancel",()=>{const t=preview.motion.start;preview=undefined;api.stop(t);refresh()});
     }else{
       field(box,"Rotation °",angle,v=>angle=v);
-      button(row(box),"Test animation",()=>run("test-rig",[c.id],{id:n.id,angle}));
+      action(row(box),"Test animation","test-rig",n.id);
     }
   }
   function reference(p){

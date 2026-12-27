@@ -13,6 +13,14 @@ Khảo sát 0.7.0-preview.1 trước Issue #7, commit 3309c95.
 | 14–16 Giao diện, hiệu năng, xuất | Đã có nhưng cần nâng cấp | Panel, WebGL, Canvas, Worker, FFmpeg. Cần đo nhiều ảnh 4K, trộn audio con và hàng đợi |
 | Phân đoạn ngữ nghĩa, dự đoán khớp, inpainting bằng model | Phụ thuộc công nghệ bên ngoài | Model tùy chọn. Không tự tải hoặc gửi tranh |
 
+## Tiến độ thiết lập · #36
+
+Trong **Nhân vật**, mở **Tiến độ thiết lập** để xem mười bước riêng cho từng nhân vật. Có thể tách bằng tay và bỏ qua phân tích. Khi duyệt lớp và khớp, hãy kiểm tra cả ảnh gốc lẫn bản xem thử. Nguồn bị mất hoặc đề xuất xung đột sẽ hiện **Có lỗi**.
+
+Sau khi kiểm tra phần nền lộ ra, chọn **Đã kiểm tra vùng vẽ bù**. Nếu có lần tách mới trên cùng nguồn hoặc thao tác Paint, Clone liên quan, ứng dụng nhắc kiểm tra lại. Đây là xác nhận thủ công. Lưới mới tạo trên một phần các lớp cũng cần kiểm tra. Các bước tùy chọn không chặn việc xuất video.
+
+Khi áp dụng chuyển động thử, ứng dụng ghi nhớ lớp và thời điểm ba khóa xoay. Nếu xóa khóa hoặc đổi liên kết cha, bước tương ứng sẽ cần kiểm tra lại. Project cũ có thể thiếu lịch sử xác nhận. Lệnh Live `character-inspect` trả thêm `progress`. Trạng thái đang xử lý và lỗi thao tác chỉ hiện trong giao diện.
+
 ## Đợt 1 · Dùng trong app
 
 1. Tạo project và nhập ảnh. Chọn lớp ảnh rồi mở **Character → New character**. Đặt tên trong bảng bên phải. Dùng **Source** để quay về ảnh và tạo thêm nhân vật.
