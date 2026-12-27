@@ -26,10 +26,12 @@ esac
 export CC=${cross}gcc CXX=${cross}g++ AR=${cross}ar RANLIB=${cross}ranlib
 export PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
 export CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC"
-for pkg in x264 x265 zlib lame ffmpeg; do
+for pkg in x264 x265 zlib lame ffmpeg libvpx; do
+  group=${pkg:0:1}
+  if [[ $pkg == libvpx ]]; then group=libv; fi
   file=$(awk -v p="$pkg" '$2 ~ "^"p"_" {print $2}' packaging/media.sha256)
   if [[ ! -f $sources/$file ]]; then
-    curl -fsSL --retry 3 "https://deb.debian.org/debian/pool/main/${pkg:0:1}/$pkg/$file" -o "$sources/$file"
+    curl -fsSL --retry 3 "https://deb.debian.org/debian/pool/main/$group/$pkg/$file" -o "$sources/$file"
   fi
 done
 (cd "$sources" && sha256sum --check "$root/packaging/media.sha256")
@@ -43,6 +45,14 @@ cd "$work"
 (cd zlib && CHOST="${cross%-}" ./configure --static --prefix="$prefix" && make -j"$jobs" install)
 (cd lame && ./configure "${host[@]}" --prefix="$prefix" --disable-shared --disable-frontend --disable-decoder --disable-gtktest --disable-nasm && make -j"$jobs" && make install)
 (cd x264 && ./configure "${host[@]}" --prefix="$prefix" --enable-static --bit-depth=8 --cross-prefix="$cross" --disable-cli --disable-opencl --disable-avs --disable-lavf --disable-swscale && make -j"$jobs" && make install)
+# The native FFmpeg VP8/VP9 decoders discard WebM BlockAdditional alpha.
+vpx_target=x86_64-linux-gcc
+if [[ $target == win32 ]]; then vpx_target=x86_64-win64-gcc; fi
+(cd libvpx && CROSS="$cross" ./configure --prefix="$prefix" --target="$vpx_target" --as=nasm \
+  --disable-examples --disable-tools --disable-docs --disable-unit-tests --enable-pic \
+  --disable-vp8-encoder --disable-vp9-encoder && make -j"$jobs" && make install)
+cp libvpx/LICENSE "$out/licenses/libvpx.txt"
+cp libvpx/PATENTS "$out/licenses/libvpx-patents.txt"
 # Build-system compatibility change for CMake 4. No codec source changes.
 sed -i -E 's/(CMP0025|CMP0054) OLD/\1 NEW/g' x265/source/CMakeLists.txt
 cmake -S x265/source -B x265-build "${cm[@]}" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
@@ -65,10 +75,10 @@ cp COPYING.* LICENSE.md "$out/licenses/"
   --extra-ldflags="-L$prefix/lib -static-libgcc -static-libstdc++" --extra-libs="-lstdc++ -lpthread -lm" \
   --disable-autodetect --disable-shared --enable-static --disable-debug --disable-doc \
   --disable-network --disable-ffplay --disable-ffprobe --disable-avdevice --disable-everything \
-  --enable-gpl --enable-zlib --enable-libx264 --enable-libx265 --enable-libmp3lame \
+  --enable-gpl --enable-zlib --enable-libx264 --enable-libx265 --enable-libmp3lame --enable-libvpx \
   --enable-protocol=file,pipe --enable-demuxer=matroska,gif,rawvideo,image2,image2pipe,image_png_pipe,image_jpeg_pipe,image_webp_pipe,wav,mp3,flac,mov,ogg,aac \
   --enable-parser=h264,hevc,vp8,vp9,mpeg4video,gif,png,mjpeg,webp,aac,mpegaudio,flac,opus,vorbis \
-  --enable-decoder=h264,hevc,vp8,vp9,mpeg4,prores,gif,qtrle,rawvideo,png,mjpeg,webp,mp3,mp3float,flac,vorbis,opus,aac,alac,pcm_* \
+  --enable-decoder=h264,hevc,vp8,vp9,libvpx_vp8,libvpx_vp9,mpeg4,prores,gif,qtrle,rawvideo,png,mjpeg,webp,mp3,mp3float,flac,vorbis,opus,aac,alac,pcm_* \
   --enable-encoder=libx264,libx265,libmp3lame,aac,pcm_s16le,png,pam \
   --enable-muxer=mp4,mp3,pcm_s16le,image2pipe --enable-filter=fps,setpts,aresample,scale,format,aformat,volume,apad,anull,null,trim,atrim,transpose,hflip,vflip \
   || { grep -E "undefined reference|cannot find|fatal error:|ERROR:" ffbuild/config.log | tail -55; exit 1; }

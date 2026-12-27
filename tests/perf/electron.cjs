@@ -1,4 +1,4 @@
-// Run node bundle.mjs, then electron tests/perf/electron.cjs [checkout] [scrub|sparse].
+// Run node bundle.mjs, then electron tests/perf/electron.cjs [checkout] [scrub|sparse|vfx].
 const {app,BrowserWindow}=require("electron");
 const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
 const {setTimeout:sleep}=require("node:timers/promises");
@@ -29,17 +29,33 @@ async function run(){
   });
   viewport(1280,800);
   const memory=()=>app.getAppMetrics().reduce((v,p)=>v+p.memory.workingSetSize,0)/1024;
-  const peaks={};
+  // PSS divides shared pages among processes. These are CPU mappings,
+  // including those of the GPU process, not a measurement of VRAM.
+  const peaks={},pssMiB={};
+  function samplePss(phase){
+    const sample={total:0};
+    for(const {pid,type} of app.getAppMetrics()){
+      try{
+        const kb=fs.readFileSync("/proc/"+pid+"/smaps_rollup","utf8").match(/^Pss:\s+(\d+)/m);
+        if(!kb)return;
+        const size=Number(kb[1])/1024;
+        sample[type]=(sample[type]||0)+size;
+        sample.total+=size;
+      }catch{return}
+    }
+    pssMiB[phase]=sample;
+  }
   for(let i=0;i<900;i++){
     await sleep(100);
     if(sparse){
       const phase=await page("window.memoryPhase");
+      if(phase&&process.platform==="linux"&&i%5===0)samplePss(phase);
       if(phase)peaks[phase]=Math.max(peaks[phase]||0,memory());
     }
     const report=await page("window.benchResult");
     if(!report)continue;
     if(report.error)throw Error(report.error+" "+report.stack);
-    for(const [image,scene,metric] of [["preview","scene","meanChannelError"],["gradePreview","gradeScene","gradeError"],["nestedPreview","nestedScene","nestedError"]]){
+    for(const [image,scene,metric] of [["panelPreview","panelScene","panelError"],["preview","scene","meanChannelError"],["gradePreview","gradeScene","gradeError"],["nestedPreview","nestedScene","nestedError"]]){
       if(!report[image])continue;
       const {decodeRaster,renderFrames}=await import("../../src/renderer.js");
       const preview=decodeRaster(Buffer.from(report[image].split(",")[1],"base64")).data;
@@ -63,7 +79,7 @@ async function run(){
       return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):null;
     })()`);
     const softwareRendering=auxAttributes.softwareRendering??null;
-    console.log(JSON.stringify({webgl,gpu_compositing,rasterization,glRenderer,softwareRendering,workingSetMiB:memory(),peakMiB:peaks,...report}));
+    console.log(JSON.stringify({webgl,gpu_compositing,rasterization,glRenderer,softwareRendering,workingSetMiB:memory(),peakMiB:peaks,pssMiB,...report}));
     return;
   }
   throw Error("No benchmark result");

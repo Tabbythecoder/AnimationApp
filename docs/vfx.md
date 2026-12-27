@@ -16,15 +16,22 @@ Choose **+ Adjustment** to affect the layers underneath. Move the adjustment bel
 
 For an ink drawing, use **Outline** on a cutout with transparent margins. **Gaussian Blur** approximates a Gaussian with three box passes. Both blur modes account for transparency. **Turbulent Displace** uses a seed and timeline time. Set amount to zero to restore the original geometry. Choose **Black & White Invert** to produce an inverted monochrome image.
 
+## Compose a manga panel
+
+- **Comic Split Screen** draws a diagonal gutter through the point you pick. Animate **offset** to slide the two halves past one another. For two different images, put one above the other and select **Left** or **Right** on the upper image. The other side becomes transparent. A direction of 0 gives a vertical cut.
+- **Screen Crack** grows from the selected point. Key **growth** from 0 to 100 over a few frames. Adjust **branches**, **length** and **chaos** for the shape. Keep **seed** fixed to make the fracture hold its shape while it grows.
+- **Displacement Map** takes an image or image sequence. Red shifts the horizontal source sample and green shifts the vertical sample. A value of 128 is neutral. Transparent pixels and areas outside the map leave the image in place. Set **shiftX** and **shiftY** in source pixels and **zoom** in percent. Use **Replace source** to swap the texture while keeping its keys.
+
 ## Bring your own material
 
 Use **Import VFX** or drop files onto the library. All decoding happens locally.
 
 | Input | Handling |
 | --- | --- |
+| Static SVG | Paths, groups, basic shapes and internal gradients with presentation attributes. Give a viewBox or pixel dimensions. Up to 2 MiB, 4096 elements and 16 MP. Import rasterizes once to PNG. Convert text to outlines before import. Scripts, external resources, CSS, filters, animation and embedded images are unsupported. |
 | PNG, still WebP | One image or a sequence ordered by filename numbers. Up to 300 frames, 16 megapixels per frame and 24 MiB of encoded media. |
 | Animated WebP | Drop one file at a time. Import needs a browser with WebCodecs WebP decoding. The editor stores PNG frames and their original durations in milliseconds. A clip may contain up to 300 frames, 16 MP per frame, 10 minutes and 24 MiB of encoded PNG data. |
-| GIF, MP4, MOV, WebM | Desktop FFmpeg decodes four frames per request. Up to 24 MiB, 10 minutes and 4 megapixels per frame. Available codecs depend on the installed build. Audio is ignored. Use a PNG sequence for transparency with WebM sources. |
+| GIF, MP4, MOV, WebM | Desktop FFmpeg decodes four frames per request. Up to 24 MiB, 10 minutes and 4 megapixels per frame. Available codecs depend on the installed build. Audio is ignored. The bundled decoder preserves tagged VP8 and VP9 WebM alpha. Source checkouts need FFmpeg with libvpx for these clips. |
 | 3D LUT | One standard .cube file up to 12 MiB. Grid sizes 2–65, input domain 0–1. RGB samples are clamped to 8-bit values. Adjust opacity for a weaker grade. |
 | Presets | Save through the effect menu or **Save stack**. **My Presets** stores local copies. Export .aafx or .aafxpack for use on another machine. Only share embedded artwork you can redistribute. |
 
@@ -38,4 +45,4 @@ Effects attach to image and adjustment layers. For a nested composition, edit it
 
 On desktop, lowering preview resolution can also reduce video overlay decoding output. The editor uses half, quarter or eighth size when both source dimensions divide evenly. It may read a full batch first to discover the dimensions. Full preview and export use the original media. **Clear RAM preview** also clears prefetched video frames. The preview cache and each CPU render reader separately budget up to 64 MiB for encoded batches. The budget excludes active frames, decoded images and FFmpeg memory.
 
-The editor has no automatic object tracker, GPU effect shaders or SVG import. Transparent WebM needs a decoder with alpha support. Use a PNG sequence in the current desktop build.
+WebM alpha applies to imported overlays. Video export remains MP4. Automatic object tracking and GPU effect shaders are unavailable.

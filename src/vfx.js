@@ -9,7 +9,7 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 // values used by this frame, not the mutable Inspector settings. The world
 // matrix is checked after nesting and is never part of this local signature.
 const reusableTypes=new Set(["Color Tint","Exposure","Glow","Eye Glow","Inner Glow",
- "Outline","Black & White Invert","Inner Shadow","Outer Glow","Rim Light","Drop Shadow","Bloom","Gaussian Blur","Directional Blur",
+ "Screen Crack","Comic Split Screen","Outline","Black & White Invert","Inner Shadow","Outer Glow","Rim Light","Drop Shadow","Bloom","Gaussian Blur","Directional Blur",
  "Brightness / Contrast","Gradient Map","Vignette","RGB Split","Manga Halftone"]);
 export function resolveStack(p,l,t,at){
  if(l.fxBypass||!l.effects?.length)return;
@@ -34,7 +34,7 @@ export function resolveStack(p,l,t,at){
      fx.mask={src:key?.src||mask.src,m:at(mask).m,alpha:at(mask).alpha};
    }
    if(reusableTypes.has(f.type)&&!mask&&!f.asset&&!f.anchor&&f.mask==="none")
-     fx.signature=JSON.stringify([f.type,f.blend,!!f.behind,v,opacity]);
+     fx.signature=JSON.stringify([f.type,f.blend,!!f.behind,f.side,v,opacity]);
    list.push(fx);
  }
  return list.length?list:undefined;
@@ -168,6 +168,36 @@ function ink(dst,i,color,opacity,behind=false){
  for(let k=0;k<3;k++)dst[i+k]=(dst[i+k]*(total-cover)+color[k]*cover)/total;
  dst[i+3]=total*255;
 }
+// Generate the complete fracture from a stable seed. Growth clips each
+// segment along its length so branches never jump on a backwards seek.
+function crack({fx,w,h,dst,data,cx,cy,s,color},angle,seed){
+ const v=fx.v,count=Math.round(v.branches),length=v.length*s;
+ dst.set(data);
+ if(!count||!v.growth)return;
+ const plane=new Float32Array(w*h),progress=v.growth/100;
+ for(let i=0;i<count;i++){
+   const base=seed+i*131;
+   const theta=angle+(i+.6*hash(base))*2*Math.PI/count;
+   const radius=length*(.58+.42*hash(base+1));
+   let x=cx,y=cy;
+   for(let j=0;j<12;j++){
+     const u=clamp(12*progress-j);
+     if(!u)break;
+     const k=base+4*j+2,d=theta+(hash(k)-.5)*v.chaos/25;
+     const X=x+u*Math.cos(d)*radius/12,Y=y+u*Math.sin(d)*radius/12;
+     const r=s*v.thickness*(1-j/14)/2;
+     stroke(plane,w,h,x,y,X,Y,r);
+     if(j>1&&hash(k+1)>.64){
+       const a=d+(hash(k+2)>.5?1:-1)*(.4+hash(k+3));
+       const span=clamp((12*progress-j)/2)*radius*.12;
+       stroke(plane,w,h,x,y,x+span*Math.cos(a),y+span*Math.sin(a),r*.48,.85);
+     }
+     x=X;y=Y;
+   }
+ }
+ for(let i=0;i<plane.length;i++)if(plane[i])ink(dst,4*i,color,plane[i]);
+}
+
 function renderEffect(ctx){
  const {fx,m,matrix,data,dst,w,h,color,gain,s,cx,cy}=ctx,{f,v,time}=fx;
  const type=f.type,seed=Math.round(v.seed)*919,phase=time*v.speed;
@@ -192,7 +222,8 @@ function renderEffect(ctx){
    return;
  }
  if(type==="Gaussian Blur")return soften(data,dst,w,h,r);
- if(type==="Directional Blur"||type==="Turbulent Displace")return resample(ctx,angle,r);
+ if(type==="Screen Crack")return crack(ctx,angle,seed);
+ if(type==="Comic Split Screen"||type==="Displacement Map"||type==="Directional Blur"||type==="Turbulent Displace")return resample(ctx,angle,r);
  if(type==="Overlay"){
    dst.set(data);
    const image=fx.media;
@@ -503,16 +534,33 @@ function soften(data,dst,w,h,radius){
  }
 }
 
-function resample({fx,data,dst,w,h,s},angle,r){
+function resample({fx,data,dst,w,h,s,m,cx,cy,color},angle,r){
  const {v,time,f}=fx,warp=f.type==="Turbulent Displace";
- const count=warp?1:Math.max(2,Math.round(v.samples));
+ const split=f.type==="Comic Split Screen",map=f.type==="Displacement Map"?fx.media:null;
+ const inv=map&&inverse(m),nx=Math.cos(angle),ny=Math.sin(angle);
+ const count=warp||split||map?1:Math.max(2,Math.round(v.samples));
  const dx=warp?0:r*Math.cos(angle),dy=warp?0:r*Math.sin(angle);
  const phase=time*v.speed,seed=Math.round(v.seed)*919;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    let a=0,red=0,green=0,blue=0;
    for(let j=0;j<count;j++){
      let u,vv;
-     if(warp){
+     if(split){
+       const distance=(x+.5-cx)*nx+(y+.5-cy)*ny;
+       if(f.side==="Left"&&distance>0||f.side==="Right"&&distance<=0)continue;
+       const offset=(distance>0?1:-1)*s*v.offset;
+       u=x+ny*offset;vv=y-nx*offset;
+     }else if(map){
+       const dx=x+.5-cx,dy=y+.5-cy;
+       const col=Math.floor((inv[0]*dx+inv[2]*dy)*100/v.zoom+map.w/2);
+       const row=Math.floor((inv[1]*dx+inv[3]*dy)*100/v.zoom+map.h/2);
+       u=x;vv=y;
+       if(col>=0&&row>=0&&col<map.w&&row<map.h){
+         const index=4*(row*map.w+col),weight=map.data[index+3]/(255*128);
+         const a=(map.data[index]-128)*weight*v.shiftX,b=(map.data[index+1]-128)*weight*v.shiftY;
+         u+=m[0]*a+m[2]*b;vv+=m[1]*a+m[3]*b;
+       }
+     }else if(warp){
        u=x+s*v.amount*noise(y/r+phase+.45*Math.sin(x/r-phase),seed);
        vv=y+s*v.amount*noise(x/r-phase+.45*Math.cos(y/r+phase),seed+233);
      }else{
@@ -530,5 +578,10 @@ function resample({fx,data,dst,w,h,s},angle,r){
    const i=(y*w+x)*4;
    dst[i+3]=a/count;
    if(dst[i+3]){dst[i]=red/a;dst[i+1]=green/a;dst[i+2]=blue/a}
+   if(split){
+     const d=(x+.5-cx)*nx+(y+.5-cy)*ny;
+     if(f.side==="Left"&&d>0||f.side==="Right"&&d<=0)continue;
+     ink(dst,i,color,clamp(s*v.thickness/2+.5-Math.abs(d)));
+   }
  }
 }

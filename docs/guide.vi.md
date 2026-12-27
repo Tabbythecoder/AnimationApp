@@ -208,6 +208,12 @@ Mở **Learn → VFX Studio → Practice** hoặc chọn lớp ảnh rồi chuy�
 
 Khi đặt lớp điều chỉnh trong composition con, màu nền và các lớp ở composition cha được giữ nguyên. Để chỉnh màu cả cảnh, thêm lớp điều chỉnh ở composition cha.
 
+**Comic Split Screen** tạo đường chia khung. Chọn **Trái** hoặc **Phải** trên ảnh phía trên để lộ ảnh bên dưới. Đặt key **offset** để trượt hai nửa. Với **Screen Crack**, chọn tâm trên canvas và tăng **growth** từ 0 lên 100. Giữ **seed** cố định để nét nứt mọc liền mạch.
+
+**Displacement Map** lấy kênh đỏ và xanh lá của ảnh làm độ lệch ngang và dọc. Giá trị 128 giữ nguyên vị trí. Đổi **shiftX**, **shiftY** và **zoom** hoặc thay ảnh bằng **Thay nguồn** để giữ key.
+
+Thả SVG tĩnh có đường nét, hình cơ bản hoặc chuyển sắc nội bộ vào thư viện. App chuyển một lần sang PNG khi nhập, tối đa 2 MiB SVG và 16 MP. Chuyển chữ thành đường nét trước khi nhập. Bản desktop giữ độ trong suốt của overlay WebM VP8 và VP9 có cờ alpha. Video xuất vẫn là MP4.
+
 Thả riêng một tệp WebP động vào thư viện VFX. Editor lưu các khung PNG theo thời lượng gốc. Dùng **rate** để đổi tốc độ và **Reverse** để phát ngược. Khi giảm độ phân giải preview, video có thể dùng ảnh thu nhỏ. Bản xuất vẫn đọc nguồn đầy đủ.
 
 Đặt lớp điều chỉnh bên dưới chữ để giữ chữ rõ. Kéo tiêu đề hiệu ứng để đổi thứ tự. Dùng **Bỏ qua** để đối chiếu với ảnh gốc. Nhập LUT màu bằng một tệp .cube hoặc kéo dãy PNG vào thư viện. Khi chuyển máy, sao chép cả thư mục project. Bản cũ có thể không mở được project đã thêm VFX. [Định dạng, giới hạn và hướng dẫn](vfx.md).

@@ -26,6 +26,8 @@ export function effect(type,l){
  const values={};
  for(const k of ["opacity","feather","expand",...catalog[type].slice(1)])values[k]=ranges[k][0];
  if("x" in values){values.x=Math.max(-8192,Math.min(8192,l.px));values.y=Math.max(-8192,Math.min(8192,l.py))}
+ if(type==="Comic Split Screen")Object.assign(values,{direction:15,thickness:8,red:12,green:12,blue:12});
+ if(type==="Screen Crack")Object.assign(values,{length:320,thickness:2,branches:9,red:16,green:16,blue:16});
  if(type==="Outline")Object.assign(values,{red:0,green:0,blue:0});
  if(type==="Inner Shadow")Object.assign(values,{red:0,green:0,blue:0,length:6,direction:50});
  if(type==="Drop Shadow")Object.assign(values,{red:0,green:0,blue:0,length:16,direction:55});
@@ -59,13 +61,16 @@ export function checkEffects(l){
       [f.anchor,f.maskId].some(id=>id!=null&&typeof id!=="string")||
       ![f.start,f.end,f.fadeIn,f.fadeOut].every(x=>Number.isInteger(x)&&x>=0&&x<=600000)||f.end<=f.start)
       throw Error("Invalid VFX settings");
+   if(f.side!=null&&(f.type!=="Comic Split Screen"||!["Both","Left","Right"].includes(f.side)))throw Error("Invalid panel side");
    if(["behind","fit","loop","reverse"].some(k=>f[k]!=null&&typeof f[k]!=="boolean")||
       f.shape!=null&&!["Disk","Line","Point"].includes(f.shape)||
       f.style!=null&&!["B&W","Inverted","Threshold","Color","Silhouette"].includes(f.style))throw Error("Invalid VFX option");
    if(f.type==="3D LUT")checkCube(f.lut);
    else if(f.lut)throw Error("Unexpected LUT");
    if(f.asset)validateAsset(f.asset);
-   if(f.type==="Sprite Particles"&&!f.asset?.frames||f.asset&&!["Sprite Particles","Overlay"].includes(f.type))throw Error("Invalid sprite");
+   if(["Sprite Particles","Displacement Map"].includes(f.type)){
+     if(!f.asset?.frames)throw Error("Image texture required");
+   }else if(f.asset&&f.type!=="Overlay")throw Error("Unexpected VFX media");
    if(f.type==="Overlay"&&(!f.asset||!["Alpha","Remove black","Luma Key","Chroma Key"].includes(f.keyMode)||
       !/^#[0-9a-f]{6}$/i.test(f.keyColor)||!Number.isFinite(f.fps)||f.fps<1||f.fps>60||
       !Number.isFinite(f.rate)||f.rate<.05||f.rate>10||![f.trim,f.trimEnd].every(v=>Number.isInteger(v)&&v>=0&&v<=600000)||
@@ -95,6 +100,7 @@ export function insertStack(l,items){
 }
 
 Object.assign(ranges,{
+ growth:[100,0,100],offset:[0,-500,500],shiftX:[12,-300,300],shiftY:[12,-300,300],
  zoom:[100,1,1000],tolerance:[48,0,255],spill:[75,0,100],
  thickness:[4,.3,45],height:[54,1,340],speed:[1,-8,8],direction:[-90,-360,360],
  red2:[132,0,255],green2:[71,0,255],blue2:[255,0,255],seed:[17,0,65535],
@@ -146,6 +152,9 @@ Object.assign(catalog,{
 });
 
 Object.assign(catalog,{
+ "Comic Split Screen":["Manga",...pointKeys,"direction","thickness","offset",...rgb],
+ "Screen Crack":["Manga",...pointKeys,"direction","length","thickness","branches","chaos","growth","seed",...rgb],
+ "Displacement Map":["Distort",...pointKeys,"zoom","shiftX","shiftY"],
  Outline:["Manga","thickness",...rgb],
  "Black & White Invert":["Manga"],
  "Inner Shadow":["Lighting","radius","length","direction","intensity",...rgb],

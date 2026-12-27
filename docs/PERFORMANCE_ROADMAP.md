@@ -48,3 +48,7 @@
 - Đã đo lại A–G ba lần mỗi bản, giảm số lần ghi khi giữ hình và chi phí pan ngang trên CPU. Xem [kết quả và các ca chậm hơn](PERFORMANCE_RESULTS.md). Giữ đường xuất đầy đủ khi có comp lồng, motion blur, pin, matte hoặc mask động.
 - Đã đo ba lần mở và đóng 32 PNG 4K khác nhau trên Electron. Cần đo thêm sau thời gian chờ dài hơn, tách bộ nhớ renderer, GPU và bộ nhớ dùng chung. Kiểm tra tác động của ảnh thu nhỏ và vòng đời texture trước khi đổi cách lưu ảnh trong preview.
 - Tiếp tục theo dõi p99 của cảnh A, B bằng chuỗi dài hơn và profile cấp phát. Kiểm tra thêm cảnh camera xoay, lớp chồng dày, khoảng giữ dài trên hai phút và các driver phần cứng.
+
+## #34 · VFX
+
+Đã kiểm tra cache ảnh overlay khi xuất, proxy WebM có alpha và đo PSS theo tiến trình qua ba lần đóng project. Cần tách chi phí cache giải mã của Chromium và canvas khỏi dữ liệu thử, kiểm tra nhiều video 4 MP và theo dõi lâu hơn. Xem [kết quả](PERFORMANCE_RESULTS.md).

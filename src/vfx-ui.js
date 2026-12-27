@@ -20,6 +20,7 @@ function thumbnail(canvas,items,t){
  const pixels=applyStack(data,w,h,[1,0,0,1,0,0],stack,()=>data);
  c.putImageData(new ImageData(pixels,w,h),0,0);
 }
+const imported=["Overlay","Sprite Particles","3D LUT","Displacement Map"];
 const mime="application/x-animationapp-effect";
 const collapsed=new WeakSet();
 let clipboard,search="",category="Built-in Effects",place,trial;
@@ -72,7 +73,7 @@ export function workspace(api){
  }
  function add(type,n=l){
    if(!target(n))return alert(tr("Choose an unlocked image or adjustment layer","Chọn lớp ảnh hoặc lớp điều chỉnh chưa khóa"));
-   if(["Overlay","Sprite Particles","3D LUT"].includes(type)){
+   if(imported.includes(type)){
      if(n!==l){activate(n);refresh()}
      return pick(null,type,n);
    }
@@ -97,7 +98,7 @@ export function workspace(api){
      const r=row(results),b=btn(r,type,()=>add(type));
      b.draggable=true;
      b.ondragstart=e=>{trial=null;e.dataTransfer.setData(mime,type)};
-     if(!["Overlay","Sprite Particles","3D LUT"].includes(type)){
+     if(!imported.includes(type)){
        const canvas=el(r,"canvas");
        canvas.width=64;canvas.height=36;r.prepend(canvas);
        const sample=make(type,{px:32,py:18});
@@ -157,14 +158,14 @@ export function workspace(api){
    ensure();
    if(replace){
      if(!l.effects?.includes(replace))throw Error("Effect no longer exists");
-     if(replace.type==="Sprite Particles"&&!asset.frames)throw Error("Use PNG for particle sprites");
+     if(replace.type!=="Overlay"&&!asset.frames)throw Error("Choose an image texture");
      return change(()=>{
        replace.asset=asset;
        if(replace.type==="Overlay")replace.trim=replace.trimEnd=0;
      });
    }
-   if(type==="Sprite Particles"){
-     if(!asset.frames)throw Error("Use PNG for particle sprites");
+   if(type==="Sprite Particles"||type==="Displacement Map"){
+     if(!asset.frames)throw Error("Choose an image texture");
      return change(()=>{(l.effects??=[]).push({...effect(type,l),asset,start:now()===p.duration?0:now()})});
    }
    const f=Object.assign(effect("Overlay",l),{asset,fit:true,fps:24,rate:1,trim:0,trimEnd:0,loop:true,
@@ -179,7 +180,7 @@ export function workspace(api){
  }
  function pick(replace,type,destination=l){
    const input=document.createElement("input");input.type="file";input.multiple=true;
-   input.accept=type==="3D LUT"?".cube":".cube,.png,.webp,.gif,.mp4,.webm,.mov,.aafx,.aafxpack,.json";
+   input.accept=type==="3D LUT"?".cube":".cube,.png,.svg,.webp,.gif,.mp4,.webm,.mov,.aafx,.aafxpack,.json";
    input.onchange=()=>load(input.files,replace,type,destination).catch(e=>alert(e.message));input.click();
  }
  lib.ondragover=e=>{if(e.dataTransfer.types.includes("Files"))e.preventDefault()};
@@ -275,6 +276,8 @@ export function workspace(api){
          for(const k of ["rate","trim","trimEnd"])setting(box,k,k+(k.startsWith("trim")?" (ms)":""));
        }
      }
+     if(f.type==="Comic Split Screen")field(box,tr("Panel","Khung"),f.side||"Both",v=>change(()=>f.side=v),
+       [["Both",tr("Both","Cả hai")],["Left",tr("Left","Trái")],["Right",tr("Right","Phải")]]);
      if(f.type==="Impact Frame")field(box,"Style",f.style||"B&W",x=>change(()=>f.style=x),["B&W","Inverted","Threshold","Color","Silhouette"]);
      if(["Energy Slash","Shockwave","Eye Glow","Eye Trail","Electric Lightning","Glow","Overlay","Radial Speed Lines"].includes(f.type)||catalog[f.type][0]==="Particles")
        field(box,"Depth",f.behind?"Behind":"Front",v=>change(()=>f.behind=v==="Behind"),["Front","Behind"]);
