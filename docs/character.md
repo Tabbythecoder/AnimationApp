@@ -8,6 +8,8 @@ Select the source layer and choose **Character → New character**. Name the cha
 
 In **Review layers**, compare the colored overlay with the original. Rename parts, assign roles and reorder overlaps. The first accepted region owns overlapping pixels. Use **Update part** after editing a mask. Choose **Accept**, **Accept visible** or **Accept all**. Reset clears pending proposals.
 
+Several characters can have pending proposals on the same image. Accepting a part keeps other reviews current if their masks claim none of its pixels. If any mask for another character overlaps the cut, including a hidden mask, the editor keeps that review for inspection and blocks acceptance. Reset the affected review and propose again.
+
 ## Check the rig
 
 1. Choose **Generate rig** and inspect each parent and pivot. Place a forearm pivot at the elbow and parent it to the upper arm.

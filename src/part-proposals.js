@@ -61,6 +61,43 @@ export async function mergeParts(first,second){
   for(const a of [first,second])ctx.drawImage(await decodePart(a.mask),0,0);
   return {...first,points:undefined,box:bound(ctx),mask:ctx.canvas.toDataURL()};
 }
+// A cut changes only pixels marked in taken. Advance another review only
+// when every mask (including hidden parts) is independent of those pixels.
+// Inspect the mask itself, since saved proposal boxes can be out of date.
+async function independentReviews(p,c,source,taken){
+  const pending=(p.characters||[]).filter(other=>other!==c &&
+    other.sourceId===source.id && other.src===source.src && other.parts.length);
+  if(!pending.length)return [];
+  const {width,height,data}=taken;
+  const box=alphaBounds(data,width,height);
+  if(!box)return [];
+  const rows=Math.max(1,Math.floor(262144/box.width));
+  const tile=surface({width:box.width,height:Math.min(rows,box.height)});
+  const keep=[];
+  reviews:for(const other of pending){
+    for(const part of other.parts){
+      let mask;
+      try{mask=await decodePart(part.mask)}
+      catch{continue reviews}
+      if(mask.width!==width||mask.height!==height)continue reviews;
+      for(let y=box.y;y<box.y+box.height;y+=rows){
+        const h=Math.min(rows,box.y+box.height-y);
+        tile.clearRect(0,0,box.width,h);
+        tile.drawImage(mask,box.x,y,box.width,h,0,0,box.width,h);
+        const rgba=tile.getImageData(0,0,box.width,h).data;
+        for(let j=0;j<h;j++){
+          const offset=4*((y+j)*width+box.x);
+          for(let i=3;i<box.width*4;i+=4){
+            if(data[offset+i]&&rgba[j*box.width*4+i]>=128)continue reviews;
+          }
+        }
+      }
+    }
+    keep.push(other);
+  }
+  return keep;
+}
+
 export async function prepareCut(p,c,ids,t){
   const source=editable(p,c);
   const chosen=c.parts.filter(a=>ids.includes(a.id));
@@ -89,12 +126,14 @@ export async function prepareCut(p,c,ids,t){
     movePivot(n,...a.pivot,t);
     layers.push(n);
   }
+  const keep=await independentReviews(p,c,source,taken);
   used.putImageData(taken,0,0);
   const rest=copyState(source);
   applyMask(rest,image,used.canvas,true,source.src);
   for(const k of ["curve","draftCurve","maskPartner"])delete rest[k];
   return ()=>{
     Object.assign(source,rest);
+    for(const other of keep)other.src=source.src;
     for(const k of ["selection","curve","draftCurve","maskPartner"])delete source[k];
     const index=p.layers.indexOf(source);
     p.layers.splice(index,0,...layers);
