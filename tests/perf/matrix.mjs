@@ -1,7 +1,7 @@
 // Run one case per process to isolate the RSS high-water mark. Node 22+.
 import {deflateSync,crc32} from "node:zlib";
 import {createHash} from "node:crypto";
-import {mkdtempSync,rmSync,statSync} from "node:fs";
+import {mkdtempSync,rmSync,statSync,readFileSync} from "node:fs";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {tmpdir} from "node:os";
@@ -79,6 +79,7 @@ if(id==="F"||id==="G"){
     if(wav)await run("ffmpeg",["-v","error","-f","lavfi","-i","sine=duration=10",wav]);
     await encode(p,out,null,wav,false,{onProgress:s=>result.timings=s});
     result.size=statSync(out).size;
+    result.sha=createHash("sha256").update(readFileSync(out)).digest("hex");
     const probe=await run("ffprobe",["-v","error","-count_frames","-show_entries","stream=codec_name,duration,nb_read_frames","-of","json",out]);
     result.streams=JSON.parse(probe.stdout).streams;
     assert.equal(+result.streams[0].nb_read_frames,p.duration*p.fps/1000);

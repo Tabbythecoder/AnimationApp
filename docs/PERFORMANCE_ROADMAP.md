@@ -34,3 +34,9 @@
 | 14 | Hàng đợi, tiến độ, hủy, Work Area, snapshot | Mở thư mục từ hàng đợi, thử lỗi đĩa đầy |
 | 15 | Cài đặt cache, worker, overlay và trạng thái Electron | Ngân sách GPU, quản lý cache đĩa |
 | 16 | So sánh hash, audio, timing, CPU, Zen và Electron | Đo GPU, Windows thật, rig nhiều nhân vật và so sánh thời gian F/G |
+
+## Cập nhật 24/12/2026 · #28
+
+- Đã đo lại A–G ba lần mỗi bản, giảm số lần ghi khi giữ hình và chi phí pan ngang trên CPU. Xem [kết quả và các ca chậm hơn](PERFORMANCE_RESULTS.md). Giữ đường xuất đầy đủ khi có comp lồng, motion blur, pin, matte hoặc mask động.
+- Đã đo ba lần mở và đóng 32 PNG 4K khác nhau trên Electron. Cần đo thêm sau thời gian chờ dài hơn, tách bộ nhớ renderer, GPU và bộ nhớ dùng chung. Kiểm tra tác động của ảnh thu nhỏ và vòng đời texture trước khi đổi cách lưu ảnh trong preview.
+- Tiếp tục theo dõi p99 của cảnh A, B bằng chuỗi dài hơn và profile cấp phát. Kiểm tra thêm cảnh camera xoay, lớp chồng dày, khoảng giữ dài trên hai phút và các driver phần cứng.
