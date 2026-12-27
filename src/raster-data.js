@@ -4,13 +4,13 @@ const zeros=typeof Buffer==="undefined"?null:Buffer.alloc(65536);
 
 // Bounds cover every non-zero sample, including the soft edge of a feathered mask.
 // Ignore RGB behind transparent pixels. An empty mask has no bounds.
-export function alphaBounds(data, width, height) {
+export function alphaBounds(data, width, height, stride=4*width) {
   let left = width, right = -1, top = height, bottom = -1;
-  const stride=4*width;
-  const fast=zeros && stride>=2048 && stride<=zeros.length && Buffer.isBuffer(data);
+  const row=4*width;
+  const fast=zeros && row>=2048 && row<=zeros.length && Buffer.isBuffer(data);
   for (let y = 0; y < height; y++) {
     const start = y * stride + 3;
-    if(fast && !data[start] && data.compare(zeros,0,stride,start-3,start-3+stride)===0)continue;
+    if(fast && !data[start] && data.compare(zeros,0,row,start-3,start-3+row)===0)continue;
     let x = 0;
     while (x < width && !data[start + 4 * x]) x++;
     if (x === width) continue;

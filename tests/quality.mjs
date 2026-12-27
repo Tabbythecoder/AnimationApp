@@ -319,3 +319,35 @@ test("A static nested prefix remains valid only while every clip is unchanged",a
   assert.deepEqual(frames,run(false));
   assert.notDeepEqual(frames[0],frames[8]);
 });
+
+test("Native-scale pans match the general bilinear path at both cropped edges",()=>{
+  const rand=random(42),W=91,H=56,w=46,h=37,ox=5,oy=7;
+  const data=Buffer.from(Array.from({length:w*h*4},()=>Math.floor(rand(256))));
+  const image={w,h,data,bounds:{x:ox,y:oy,width:w,height:h},ox,oy};
+  for(const alpha of [.375,1])for(const x of [-32.25,-1,0,.5,10.01,71.125]){
+    const a=Buffer.alloc(W*H*4,117),b=Buffer.from(a);
+    const op={m:[1,0,0,1,x,-3],alpha};
+    composite(a,W,H,1,.125,3,image,op);
+    composite(b,W,H,1,.125,3,image,{...op,rows:[[0,0],[0,H]]});
+    assert.ok(a.equals(b),"pan "+x+" alpha "+alpha);
+  }
+});
+
+test("Strided PNG alpha scan respects hidden RGB, sparse edges and mixed filters",async()=>{
+  const {decodeRaster}=await import("../src/renderer.js");
+  const w=1024,h=300,stride=4*w+1,p=project(w,h),n=layer("Sparse",0,0);
+  p.layers.push(n);
+  for(const mixed of [false,true]){
+    const raw=Buffer.alloc(h*stride);
+    raw[2*stride+1]=199;
+    raw.writeUInt32BE(0xff842501,79*stride+1+4*81);
+    raw.writeUInt32BE(0x234567ff,90*stride+1+4*117);
+    if(mixed)raw[91*stride]=2;
+    const bytes=await plainPng(w,h,raw);
+    if(!bytes)return;
+    const original=decodeRaster(bytes);
+    n.src="data:image/png;base64,"+bytes.toString("base64");
+    const draw=read=>renderFrames(p,0,false,read).next().value.data;
+    assert.ok(draw().equals(draw(()=>original)));
+  }
+});

@@ -1,4 +1,4 @@
-// Run node bundle.mjs, then electron tests/perf/electron.cjs [checkout].
+// Run node bundle.mjs, then electron tests/perf/electron.cjs [checkout] [scrub|sparse].
 const {app,BrowserWindow}=require("electron");
 const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
 const {setTimeout:sleep}=require("node:timers/promises");
@@ -12,7 +12,8 @@ async function run(){
   const marker=bundle.lastIndexOf("return {};})();");
   if(marker<0)throw Error("Build the browser copy using node bundle.mjs");
   const helper=read("driver.js").replace('download("report.json",JSON.stringify(result))','window.benchResult=result');
-  const job="\n;(()=>{\n"+helper+"\nasync function runTest(){\n"+read(process.argv[3]==="vfx"?"vfx.js":"scrub.js")+"\n}\n})();\n";
+  const sparse=process.argv[3]==="sparse";
+  const job="\n;(()=>{\n"+helper+"\nasync function runTest(){\n"+read(sparse?"sparse.js":process.argv[3]==="vfx"?"vfx.js":"scrub.js")+"\n}\n})();\n";
   fs.writeFileSync(path.join(dir,"web-bundle.js"),bundle.slice(0,marker)+job+bundle.slice(marker));
   for(const file of ["browser.html","style.css","motion-manga.png"])
     fs.copyFileSync(path.join(root,file),path.join(dir,file));
@@ -27,8 +28,14 @@ async function run(){
     viewPosition:{x:0,y:0},deviceScaleFactor:1,scale:1
   });
   viewport(1280,800);
+  const memory=()=>app.getAppMetrics().reduce((v,p)=>v+p.memory.workingSetSize,0)/1024;
+  const peaks={};
   for(let i=0;i<900;i++){
     await sleep(100);
+    if(sparse){
+      const phase=await page("window.memoryPhase");
+      if(phase)peaks[phase]=Math.max(peaks[phase]||0,memory());
+    }
     const report=await page("window.benchResult");
     if(!report)continue;
     if(report.error)throw Error(report.error+" "+report.stack);
@@ -48,8 +55,7 @@ async function run(){
     await sleep(350);
     if(!await page("innerWidth===1024&&initialWidth===1280"))throw Error("Window resize failed");
     const {webgl,gpu_compositing,rasterization}=app.getGPUFeatureStatus();
-    // Enabled WebGL alone can also mean a software adapter. Report the
-    // renderer string, if exposed, without assuming encoder availability.
+    // Enabled WebGL alone can also mean a software adapter. Report the renderer string.
     const {auxAttributes={}}=await app.getGPUInfo("complete");
     const glRenderer=auxAttributes.glRenderer||await page(`(()=>{
       const gl=document.createElement("canvas").getContext("webgl2");
@@ -57,8 +63,7 @@ async function run(){
       return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):null;
     })()`);
     const softwareRendering=auxAttributes.softwareRendering??null;
-    const workingSetMiB=app.getAppMetrics().reduce((v,p)=>v+p.memory.workingSetSize,0)/1024;
-    console.log(JSON.stringify({webgl,gpu_compositing,rasterization,glRenderer,softwareRendering,workingSetMiB,...report}));
+    console.log(JSON.stringify({webgl,gpu_compositing,rasterization,glRenderer,softwareRendering,workingSetMiB:memory(),peakMiB:peaks,...report}));
     return;
   }
   throw Error("No benchmark result");

@@ -203,3 +203,28 @@ Video dùng testsrc2 H.264 một giây, 24 FPS. Mỗi lần đo bốn khung gồ
 Electron so với CPU trên mẫu adjustment lồng cho sai khác tuyệt đối trung bình 0,1111/255 mỗi kênh. Điểm nền ngoài nét mực giữ nguyên. Bộ kiểm thử cũng đối chiếu Worker với fallback cho mask và kiểm tra chuyển đổi độ phân giải, WebP động cùng Undo/Redo.
 
 Trong cùng phiên, WebGL2 của Electron báo ANGLE qua Mesa Intel UHD Graphics. Không suy từ đó ra hiệu năng VFX GPU hay khả năng encode. VAAPI khởi tạo thất bại. Một lượt chẩn đoán bổ sung khi đang biên dịch mở và đóng ba lần 32 PNG 4K độc lập bằng tests/perf/sparse.js của #28. Cache ảnh editor trở về 0 mục mỗi lần. Tổng working set tiến trình do Electron báo vẫn khoảng 2.464 MiB sau lần ba, so với 1.011 MiB trước khi mở. Tổng này có thể đếm lặp bộ nhớ chia sẻ. Cần đo PSS sau khi nghỉ lâu và tách riêng cache Chromium trước khi kết luận nguyên nhân.
+
+## CPU export and repeated 4K projects · #28 · 2026-12-24
+
+Linux, Node 26.13.1, system FFmpeg n9.1, same machine, default libx264 settings. Three interleaved runs per version and case in fresh processes, comparing 57c5c04 with #28. Run `node tests/perf/matrix.mjs D` and substitute A–G. The baseline used the same file-hash instrumentation. Entries show the median before → after. A–E measure 30 frames at 30 fps, with one cold frame and 29 warm samples. Warm p99 is the maximum of 29 samples. RSS is the Node high-water mark including fixture creation, excluding FFmpeg.
+
+| Case | Cold ms | Warm p50 ms | Warm p95 ms | Warm p99 ms | RSS MiB |
+|---|---:|---:|---:|---:|---:|
+| A · 50 rotating | 291 → 240 | 2.88 → 2.61 | 3.10 → 3.03 | 3.12 → 5.67 | 112 → 114 |
+| B · 80 static, 20 rotating | 542 → 477 | 1.19 → 1.17 | 1.56 → 1.61 | 1.82 → 3.82 | 138 → 138 |
+| C · 200, IK, pin, mesh, mask | 1052 → 926 | 0.73 → 0.77 | 7.16 → 6.71 | 9.87 → 8.18 | 159 → 152 |
+| D · 500, five moving groups | 2623 → 2375 | 22.07 → 16.25 | 24.50 → 18.03 | 36.17 → 25.01 | 229 → 220 |
+| E · 32 independent sparse 4K PNGs | 683 → 607 | 0.120 → 0.119 | 0.202 → 0.217 | 0.369 → 0.315 | 197 → 196 |
+
+| 1080p export | Total ms | Render ms | Pipe ms | RGBA writes | RSS MiB | MP4 bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| F · 300 frames, 10 s AAC | 2474 → 2168 | 653 → 592 | 1699 → 1478 | 300 → 300 | 120 → 121 | 204260 |
+| G · 900 frames, 30 s with holds | 5745 → 4443 | 619 → 491 | 5033 → 3118 | 900 → 130 | 114 → 114 | 141512 |
+
+All six hashes per case matched for A–E raw RGBA and F–G entire MP4 files. ffprobe decoded all frames. G sent 1.00 GiB instead of 6.95 GiB and completed 22.7% sooner. Timings include FFmpeg flush and the capability check. F used no hold expansion. The change in its pipe time may reflect load. A and B had higher worst warm times, C a higher median, and E a higher p95. These data do not establish a general playback rate or a 50% export improvement.
+
+`tests/quality.mjs` compares pan edges with general sampling and sparse filter-0 PNGs with full decoding. `tests/queue.mjs` checks all supported frame rates, trim offsets, hidden intervals, stepped and moving keys, abort and audio. A 76-frame trimmed MP4 was byte-identical with and without hold expansion. `tests/media.sh` exercises the minimal bundled encoders. A separate one-second H.264 comparison kept identical MP4 bytes with 30 writes on the old FFmpeg and 2 on the rebuilt one.
+
+### Electron memory observation
+
+Run `node bundle.mjs` then `node_modules/.bin/electron tests/perf/electron.cjs . sparse`. An isolated Electron window reopened 32 different 3840 × 2160 PNGs, each with 40 × 24 visible pixels, three times. Peak summed process working sets sampled every 100 ms were 2161, 2295 and 2364 MiB. After returning to an empty project and waiting one second, the next 500 ms peaked at 2161, 2291 and 2359 MiB. Editor image entries returned to zero every time. Chromium caches, fixture URLs and shared mappings are included. This observation cannot distinguish delayed reclamation from a leak, or measure VRAM. Electron reported GPU compositing, WebGL and rasterization enabled. VA-API initialization failed. A concurrent package build makes these runs unsuitable for comparing opening speed.

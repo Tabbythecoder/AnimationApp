@@ -42,3 +42,9 @@
 ### Video và VFX · #30 · 27/12/2026
 
 Đã có proxy video theo mức preview, bộ đệm lô PNG theo byte và bài đo CPU 4K riêng. Cần đo peak RSS cả tiến trình FFmpeg và GPU khi nhiều clip phát đồng thời, theo dõi bộ nhớ khi mở đóng nhiều project, thử clip có kích thước lẻ và đo thời gian vẽ nhóm adjustment lồng sâu trên máy cấu hình thấp. Xem [kết quả](PERFORMANCE_RESULTS.md).
+
+## Cập nhật 24/12/2026 · #28
+
+- Đã đo lại A–G ba lần mỗi bản, giảm số lần ghi khi giữ hình và chi phí pan ngang trên CPU. Xem [kết quả và các ca chậm hơn](PERFORMANCE_RESULTS.md). Giữ đường xuất đầy đủ khi có comp lồng, motion blur, pin, matte hoặc mask động.
+- Đã đo ba lần mở và đóng 32 PNG 4K khác nhau trên Electron. Cần đo thêm sau thời gian chờ dài hơn, tách bộ nhớ renderer, GPU và bộ nhớ dùng chung. Kiểm tra tác động của ảnh thu nhỏ và vòng đời texture trước khi đổi cách lưu ảnh trong preview.
+- Tiếp tục theo dõi p99 của cảnh A, B bằng chuỗi dài hơn và profile cấp phát. Kiểm tra thêm cảnh camera xoay, lớp chồng dày, khoảng giữ dài trên hai phút và các driver phần cứng.

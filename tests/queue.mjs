@@ -54,3 +54,78 @@ test("Work area audio stops at the final output frame",async()=>{
     assert.ok(Math.abs(Number(streams[1].duration)-.5)<.03);
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test("Hold schedule preserves cut, stepped, camera and eased frames on trimmed timelines",async()=>{
+  const {holdPlan}=await import("../src/export-holds.js");
+  const {project,layer,key}=await import("../src/engine.js");
+  const {renderFrames}=await import("../src/renderer.js");
+  const p=project(32,18),n=layer("Ink",2,3),from=117;
+  p.height=18;p.duration=5500;
+  n.src="data:image/png;base64,AAAA";
+  n.inPoint=148;n.outPoint=4877;p.layers.push(n);
+  key(n,0,"opacity",100,"stepped");key(n,1350,"opacity",50);
+  key(n,2000,"rotation",0);key(n,2222,"rotation",10);
+  key(p.camera,3001,"x",0);key(p.camera,3490,"x",3);
+  const read=()=>({w:5,h:4,data:Buffer.alloc(80,91)});
+  for(const fps of [24,25,30,48,50,60]){
+    p.fps=fps;
+    const total=Math.ceil((p.duration-from)*fps/1000);
+    const {send}=holdPlan(p,from,total);
+    assert.equal(send.length,total);
+    assert.ok(send[0]&&send[total-1]&&send.includes(0));
+    let previous,i=0;
+    for(const {data} of renderFrames(p,null,false,read,false,[from,p.duration])){
+      if(!send[i])assert.ok(previous.equals(data),"changed frame "+i+" at "+fps);
+      previous=Buffer.from(data);
+      i++;
+    }
+  }
+  n.effects=[{type:"Sparks"}];
+  assert.equal(holdPlan(p,0,330),undefined);
+  delete n.effects;
+  for(const prop of ["adjustment","comp","pin","matte","blur","maskKeys"]){
+    n[prop]=true;
+    assert.equal(holdPlan(p,0,330),undefined);
+    delete n[prop];
+  }
+  p.scenes=[{start:0,fade:0}];
+  assert.equal(holdPlan(p,0,330),undefined);
+});
+
+test("Held video, audio and final frame match a full stream on an offset Work Area",async()=>{
+  const {execFile}=await import("node:child_process");
+  const runMedia=(await import("node:util")).promisify(execFile);
+  const {encode}=await import("../src/renderer.js");
+  const {key}=await import("../src/engine.js");
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"anim-holds-"));
+  try{
+    const p=await add(null,"motion-manga.png");
+    const wav=path.join(dir,"silence.wav");
+    await runMedia("ffmpeg",["-v","error","-f","lavfi","-i","anullsrc=r=48000","-t","4",wav]);
+    p.duration=4000;p.fps=24;p.workArea=[121,3268];
+    key(p.camera,1075,"x",0,"linear");key(p.camera,1430,"x",71);
+    const run=async name=>{
+      let last;
+      const out=path.join(dir,name+".mp4");
+      await encode(p,out,null,wav,true,{workArea:true,onProgress:s=>last=s});
+      const {stdout:frames}=await runMedia("ffprobe",["-v","error","-count_frames","-select_streams","v:0","-show_entries","stream=nb_read_frames","-of","csv=p=0",out]);
+      assert.equal(+frames,76);
+      return {last,bytes:fs.readFileSync(out)};
+    };
+    const held=await run("held");
+    // A stationary pin produces no deformation and forces the normal pipe.
+    p.layers[0].pin={x:10,y:10,radius:8};
+    const full=await run("full");
+    assert.ok(held.last.transferred<76);
+    assert.equal(full.last.transferred,76);
+    assert.ok(held.bytes.equals(full.bytes));
+  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test("Isolated ink keeps straight RGBA even on an integer pan",async()=>{
+  const {composite}=await import("../src/renderer.js");
+  const out=Buffer.alloc(12);
+  const image={w:1,h:1,data:Buffer.from([98,65,33,128]),bounds:{x:0,y:0,width:1,height:1}};
+  composite(out,3,1,1,0,0,image,{m:[1,0,0,1,1,0],alpha:1,isolate:true});
+  assert.deepEqual(out.subarray(4,8),image.data);
+});
