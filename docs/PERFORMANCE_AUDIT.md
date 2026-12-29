@@ -84,3 +84,27 @@ Trong src/renderer.js, panRows chỉ dùng cho nền đục. Khi dựng đầu v
 ## Repeated overlay textures · #34
 
 The CPU renderer kept only the last decoded overlay. Two alternating PNG sources caused two inflations on every frame. The new per-render LRU in src/renderer.js holds up to 64 entries and 16 MiB of decoded buffers for project textures. It keeps original transparent margins for positioning. The last frame and active effects may hold more memory. Video frames still use the existing reader. src/vfx-assets.js also reuses the initial desktop import batch at 24 FPS. tests/vfx-media.mjs checks decode counts and RGBA equality.
+
+## Closing sparse 4K projects with changing sources (#40)
+
+Run `./build-web.sh`, then run each command in a separate Electron process on the same machine.
+
+```sh
+node node_modules/.bin/electron tests/perf/electron.cjs . sparse
+node node_modules/.bin/electron tests/perf/electron.cjs . sparse-changing
+```
+
+Each of three cycles generates 32 PNGs at 3840 × 2160. A 40 × 24 patch moves between layers and keeps the same position across cycles. The changing set uses a different green value each cycle. Both modes recreate the PNGs and release the fixture scene before the ten-second idle period. The harness retains source fingerprints to check that the control has 32 unique sources and the changing mode reaches 96. It checks for zero editor cache entries after switching to an empty project and again after idle.
+
+On Linux, compare the last `pssMiB.idle1`, `idle2` and `idle3` samples. PSS apportions shared pages between processes. GPU process PSS covers host memory mappings. Device memory needs a separate measurement. `peakMiB` sums working sets, which can double-count shared pages.
+
+Medians of three runs per mode, Electron 45 on Linux with Mesa Intel UHD, MiB rounded to integers.
+
+| Sources | Initial PSS | After cycle 1 | After cycle 2 | After cycle 3 | Final tab | Final GPU process |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Same | 246 | 1194 | 1409 | 1405 | 854 | 407 |
+| Changing | 336 | 1193 | 1418 | 1419 | 869 | 407 |
+
+Final PSS ranged from 1317 to 1408 MiB with the same sources and 1323 to 1420 MiB with changing sources. All 18 closes emptied the editor cache. Different starting PSS and overlapping ranges limit conclusions about source reuse. Three cycles cannot establish a leak or attribute the residual to one cache. The older fixture retained URLs and only generated the images once, so use the new control for comparisons.
+
+Separately, leaving VFX via Home bypassed the inspector refresh. That kept the preset preview, sliders and drop callbacks alive. Project teardown now clears them along with the easing control. Run the Electron test above with `vfx` to exercise this path. The sparse fixture switches directly between projects and does not measure savings from the Home fix.
