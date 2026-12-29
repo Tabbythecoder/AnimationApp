@@ -1,7 +1,7 @@
 import { frameReader } from "./vfx-media.js";
 import { applyStack, mixAdjustment } from "./vfx.js";
 import {holdPlan} from "./export-holds.js";
-import {videoOptions,supportsHolds} from "./video-encoding.js"
+import {videoOptions,webmAlphaOptions,supportsHolds} from "./video-encoding.js"
 import {ffmpeg} from "./media.js";
 import {warp} from "./deformation.js";
 import { spawn } from "node:child_process";
@@ -119,6 +119,17 @@ function blendChannel(mode,base,fg,alpha){
   const value=mode==="multiply"?a*b:mode==="screen"?a+b-a*b:mode==="overlay"?(a<.5?2*a*b:1-2*(1-a)*(1-b)):mode==="darken"?Math.min(a,b):Math.max(a,b);
   return Math.round(value*255*alpha+base*(1-alpha));
 }
+function blendColor(mode,back,front){
+  const a=back/255,b=front/255;
+  return 255*(!mode||mode==="normal"?b:mode==="multiply"?a*b:mode==="screen"?a+b-a*b:
+    mode==="overlay"?(a<.5?2*a*b:1-2*(1-a)*(1-b)):mode==="darken"?Math.min(a,b):Math.max(a,b));
+}
+// Alpha is coverage. Apply blend modes only where the two layers overlap.
+function overChannel(mode,back,front,opacity,base,total){
+  const mixed=blendColor(mode,back,front);
+  const premult=opacity*(1-base)*front+opacity*base*mixed+(1-opacity)*base*back;
+  return Math.round(premult/total);
+}
 function outputWidth(p,h){
   return p.fitOutput?Math.max(2,2*Math.round(h*p.w/p.h/2)):h*16/9;
 }
@@ -152,7 +163,7 @@ function outsideClip(masks,u,v){
 
 // At native scale a horizontal pan has exactly two taps on one source
 // row. Keep the same floating-point operation order, including at the edges.
-function panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha){
+function panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha,alphaOut){
   const {left,right,top,bottom}=rect;
   for(let y=top;y<bottom;y++){
     const row=y-dy+f-oy;
@@ -167,6 +178,16 @@ function panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha){
       const r=col+1>=w?0:t*alpha*data[b+3]/255;
       if(!l&&!r)continue;
       const z=(y*W+x)*4,base=1-(l+r);
+      if(alphaOut){
+        // Match the general straight-alpha compositor, including its rounding.
+        const opacity=l+r,back=out[z+3]/255,total=opacity+back*base;
+        for(let c=0;c<3;c++){
+          const front=((l?l*data[a+c]:0)+(r?r*data[b+c]:0))/opacity;
+          out[z+c]=overChannel("normal",out[z+c],front,opacity,back,total);
+        }
+        out[z+3]=Math.round(total*255);
+        continue;
+      }
       for(let c=0;c<3;c++){
         const value=(l?l*data[a+c]:0)+(r?r*data[b+c]:0);
         out[z+c]=Math.round(value+out[z+c]*base);
@@ -176,7 +197,7 @@ function panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha){
   return rect;
 }
 
-export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,rows,blend,matte,clips,isolate}){
+export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,rows,blend,matte,clips,isolate,alphaOut}){
   if(!bounds || !alpha)return;
   const [a,b,c,d,e,f]=inverse(m);
   const map=matte&&inverse(matte.m);
@@ -187,7 +208,7 @@ export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,r
   if(masks===null)return;
   if(!isolate&&!masks?.length&&!matte&&!rows&&(!blend||blend==="normal")&&
      s===1&&a===1&&!b&&!c&&d===1&&Number.isInteger(f)&&Number.isInteger(dy))
-    return panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha);
+    return panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha,alphaOut);
   for (let y = top; y < bottom; y++) {
     const v = (y + .5 - dy) / s;
     for (let x = left; x < right; x++) {
@@ -222,10 +243,22 @@ export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,r
         red += weight * data[z]; green += weight * data[z + 1]; blue += weight * data[z + 2];
       }
       const z = (y * W + x) * 4;
+      if(!opacity)continue;
       if(isolate){
         if(opacity){
           out[z]=Math.round(red/opacity);out[z+1]=Math.round(green/opacity);
           out[z+2]=Math.round(blue/opacity);out[z+3]=Math.round(255*opacity);
+        }
+        continue;
+      }
+      if(alphaOut){
+        const base=out[z+3]/255,total=opacity+base*(1-opacity);
+        if(total){
+          for(let c=0;c<3;c++){
+            const back=out[z+c],front=(c===0?red:c===1?green:blue)/opacity;
+            out[z+c]=overChannel(blend,back,front,opacity,base,total);
+          }
+          out[z+3]=Math.round(total*255);
         }
         continue;
       }
@@ -278,12 +311,12 @@ function deformed(im,pin){
 
 // Keep at most one composited background, plus decoded images in use by
 // the current scene and a bounded reserve for returning masks and sprites.
-export function* renderFrames(p, time, draft, read = decodeRaster, useCache = true, area = null) {
+export function* renderFrames(p, time, draft, read = decodeRaster, useCache = true, area = null, transparent = false) {
   const video = time === null;
   const h = video ? (draft ? 360 : p.height) : p.h;
   const w = video ? outputWidth(p,h) : p.w;
   if(w>16384||w*h>64000000)throw Error("Output too wide. Lower the export height.");
-  const paper=p.background?Buffer.from(p.background.slice(1)+"ff","hex"):255;
+  const paper=transparent?0:p.background?Buffer.from(p.background.slice(1)+"ff","hex"):255;
   const s = Math.min(w/p.w,h/p.h), dx=(w-p.w*s)/2, dy=(h-p.h*s)/2;
   const [from,to]=area||[0,p.duration];
   const count = video ? Math.ceil((to-from)*p.fps/1000) : 1;
@@ -379,8 +412,9 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
       }else{
         const input=op.adjustment?target:raster({...op,alpha:1});
         pixels=op.fx?applyStack(input,w,h,[s,0,0,s,dx,dy],op.fx,raster):input;
-        if(grouped&&op.adjustment){
+        if((grouped||transparent)&&op.adjustment){
           target.set(mixAdjustment(input,pixels,op.alpha));
+          if(!grouped)damage={left:0,right:w,top:0,bottom:h};
           return;
         }
       }
@@ -398,6 +432,14 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
           target[i+3]=Math.round(total*255);
           continue;
         }
+        if(transparent){
+          const base=target[i+3]/255,total=a+base*(1-a);
+          for(let k=0;k<3;k++){
+            target[i+k]=overChannel(op.blend,target[i+k],pixels[i+k],a,base,total);
+          }
+          target[i+3]=Math.round(total*255);
+          continue;
+        }
         for(let k=0;k<3;k++)target[i+k]=op.blend&&op.blend!=="normal"?
           blendChannel(op.blend,target[i+k],pixels[i+k]*a,a):
           Math.round(target[i+k]*(1-a)+pixels[i+k]*a);
@@ -408,7 +450,7 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
     let im=get(op);
     if(op.pin && im.bounds)im=deformed(im,op.pin);
     if(op.matte)op.matte.image=get(op.matte);
-    const rect=composite(target,w,h,s,dx,dy,im,op);
+    const rect=composite(target,w,h,s,dx,dy,im,transparent?{...op,alphaOut:true}:op);
     if(!rect||rect.left>=rect.right||rect.top>=rect.bottom)return;
     if(!damage)damage=rect;
     else{
@@ -470,20 +512,22 @@ export async function encode(p, output, time, audio, draft, options={}) {
   signal?.throwIfAborted();
   const area=options.workArea?p.workArea:null;
   if(options.workArea&&!area)throw Error("Set a work area first");
-  const frames=renderFrames(p,time,draft,decodeRaster,true,area);
+  const webm=options.format==="webm";
+  const frames=renderFrames(p,time,draft,decodeRaster,true,area,webm);
   if(time!==null)return writeFileSync(output,png(frames.next().value),{flag:"wx"});
   const h=draft?360:p.height, w=outputWidth(p,h);
   const args=["-v","error","-n","-filter_threads","2","-threads","2",
     "-f","rawvideo","-pix_fmt","rgba","-s",w+"x"+h,"-r",String(p.fps),"-i","pipe:0"];
   if(audio&&area)args.push("-ss",String(area[0]/1000));
   if(audio)args.push("-i",audio,"-map","0:v","-map","1:a","-af","volume="+(p.audio?.volume??1)+",apad","-shortest","-c:a","aac");
-  const encoder=options.encoder||(p.codec==="H.265"?"libx265":"libx264");
-  const settings=videoOptions(encoder,p.quality??16,options.preset);
+  const encoder=webm?"libvpx-vp9":options.encoder||(p.codec==="H.265"?"libx265":"libx264");
+  const settings=webm?webmAlphaOptions(p.quality??16):videoOptions(encoder,p.quality??16,options.preset);
+  if(webm&&audio)throw Error("Transparent WebM export currently supports video only. Export MP4 to include audio.");
   if(encoder.endsWith("_vaapi"))args.unshift(...settings.splice(0,2));
-  args.push(...settings,"-movflags","+faststart",output);
+  args.push(...settings,...(webm?["-f","webm"]:["-movflags","+faststart"]),output);
   const total=Math.ceil((area?area[1]-area[0]:p.duration)*p.fps/1000);
   const start=performance.now();
-  let plan=encoder==="libx264"||encoder==="libx265"?holdPlan(p,area?.[0]??0,total):null;
+  let plan=!webm&&(encoder==="libx264"||encoder==="libx265")?holdPlan(p,area?.[0]??0,total):null;
   if(plan && !await supportsHolds())plan=null;
   signal?.throwIfAborted();
   if(plan){

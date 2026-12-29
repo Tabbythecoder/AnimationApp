@@ -49,8 +49,7 @@ cd "$work"
 vpx_target=x86_64-linux-gcc
 if [[ $target == win32 ]]; then vpx_target=x86_64-win64-gcc; fi
 (cd libvpx && CROSS="$cross" ./configure --prefix="$prefix" --target="$vpx_target" --as=nasm \
-  --disable-examples --disable-tools --disable-docs --disable-unit-tests --enable-pic \
-  --disable-vp8-encoder --disable-vp9-encoder && make -j"$jobs" && make install)
+  --disable-examples --disable-tools --disable-docs --disable-unit-tests --enable-pic && make -j"$jobs" && make install)
 cp libvpx/LICENSE "$out/licenses/libvpx.txt"
 cp libvpx/PATENTS "$out/licenses/libvpx-patents.txt"
 # Build-system compatibility change for CMake 4. No codec source changes.
@@ -79,15 +78,15 @@ cp COPYING.* LICENSE.md "$out/licenses/"
   --enable-protocol=file,pipe --enable-demuxer=matroska,gif,rawvideo,image2,image2pipe,image_png_pipe,image_jpeg_pipe,image_webp_pipe,wav,mp3,flac,mov,ogg,aac \
   --enable-parser=h264,hevc,vp8,vp9,mpeg4video,gif,png,mjpeg,webp,aac,mpegaudio,flac,opus,vorbis \
   --enable-decoder=h264,hevc,vp8,vp9,libvpx_vp8,libvpx_vp9,mpeg4,prores,gif,qtrle,rawvideo,png,mjpeg,webp,mp3,mp3float,flac,vorbis,opus,aac,alac,pcm_* \
-  --enable-encoder=libx264,libx265,libmp3lame,aac,pcm_s16le,png,pam \
-  --enable-muxer=mp4,mp3,pcm_s16le,image2pipe --enable-filter=fps,setpts,aresample,scale,format,aformat,volume,apad,anull,null,trim,atrim,transpose,hflip,vflip \
+  --enable-encoder=libx264,libx265,libvpx_vp8,libvpx_vp9,libmp3lame,aac,pcm_s16le,png,pam \
+  --enable-muxer=mp4,webm,mp3,pcm_s16le,image2pipe --enable-filter=fps,setpts,aresample,scale,format,aformat,volume,apad,anull,null,trim,atrim,transpose,hflip,vflip \
   || { grep -E "undefined reference|cannot find|fatal error:|ERROR:" ffbuild/config.log | tail -55; exit 1; }
 make -j"$jobs" "ffmpeg$suffix"
 install -m755 "ffmpeg$suffix" "$out/ffmpeg$suffix"
 cp "$root/packaging/media.sha256" "$out/licenses/"
 if [[ "$target" == linux ]]; then
   ldd "$out/ffmpeg"
-  "$out/ffmpeg" -hide_banner -encoders | grep -E 'libx26|mp3lame'
+  "$out/ffmpeg" -hide_banner -encoders | grep -E 'libx26|libvpx-vp9|mp3lame'
 else
   imports=$(${cross}objdump -p "$out/ffmpeg.exe" | grep 'DLL Name')
   echo "$imports"

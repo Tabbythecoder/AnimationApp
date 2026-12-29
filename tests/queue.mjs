@@ -5,12 +5,18 @@ import os from "node:os";
 import path from "node:path";
 import {add} from "../src/backend.js";
 import {exportQueue} from "../src/export-queue.js";
-import {probeEncoders,videoOptions} from "../src/video-encoding.js";
+import {probeEncoders,videoOptions,webmAlphaOptions,supportsWebMAlpha} from "../src/video-encoding.js";
 
 test("Encoder selection and actual CPU encode",async()=>{
   assert.ok((await probeEncoders()).includes("libx264"));
   assert.throws(()=>videoOptions("bad",16));
   assert.ok(!videoOptions("h264_nvenc",12).includes("-crf"));
+});
+test("Transparent VP9 settings are bounded and reported only after an encode probe",async()=>{
+  assert.throws(()=>webmAlphaOptions(41),/quality/);
+  assert.deepEqual(webmAlphaOptions(20).slice(-4),["-pix_fmt","yuva420p","-auto-alt-ref","0"]);
+  const supported=await supportsWebMAlpha();
+  assert.equal(typeof supported,"boolean");
 });
 test("Serial queue, active and pending cancellation, previous output preserved",async()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"anim-queue-"));
@@ -128,4 +134,30 @@ test("Isolated ink keeps straight RGBA even on an integer pan",async()=>{
   const image={w:1,h:1,data:Buffer.from([98,65,33,128]),bounds:{x:0,y:0,width:1,height:1}};
   composite(out,3,1,1,0,0,image,{m:[1,0,0,1,1,0],alpha:1,isolate:true});
   assert.deepEqual(out.subarray(4,8),image.data);
+});
+
+test("Transparent export composites alpha on the native-scale pan path",async()=>{
+  const {composite}=await import("../src/renderer.js");
+  const out=Buffer.alloc(4),image={w:1,h:1,data:Buffer.from([240,40,20,128]),bounds:{x:0,y:0,width:1,height:1}};
+  const op={m:[1,0,0,1,0,0],alpha:1,alphaOut:true};
+  composite(out,1,1,1,0,0,image,op);
+  assert.equal(out[3],128);
+  const overlay={...image,data:Buffer.from([20,80,240,128])};
+  composite(out,1,1,1,0,0,overlay,op);
+  assert.equal(out[3],192);
+});
+
+test("Transparent horizontal pans match the general sampler at soft edges",async()=>{
+  const {composite}=await import("../src/renderer.js");
+  const image={w:3,h:1,ox:1,oy:0,bounds:{x:1,y:0,width:3,height:1},
+    data:Buffer.from([28,80,200,128,255,15,39,0,89,142,255,255])};
+  for(const shift of [-1.75,0,.375,1])for(const alpha of [1,.57]){
+    const fast=Buffer.alloc(24,Buffer.from([30,110,96,117]));
+    const reference=Buffer.from(fast);
+    const op={m:[1,0,0,1,shift,0],alpha,alphaOut:true};
+    composite(fast,6,1,1,0,0,image,op);
+    // Zero displacement rows force the bilinear mesh sampler.
+    composite(reference,6,1,1,0,0,image,{...op,rows:[[0,0],[0,1]]});
+    assert.deepEqual(fast,reference);
+  }
 });

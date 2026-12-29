@@ -38,8 +38,9 @@ export async function render(p, output, time = null, audio = null, draft = false
   validate(p);
   const video = time === null;
   if(!p.layers.some(l=>l.src||l.comp))throw Error("Import artwork first");
-  const tmp = output + "." + crypto.randomUUID() + (video ? ".mp4" : ".png");
-  const embedded = video && !audio && p.audio ? tmp + ".audio" : null;
+  const ext=video&&options.format==="webm"?".webm":video?".mp4":".png";
+  const tmp = output + "." + crypto.randomUUID() + ext;
+  const embedded = video && options.format!=="webm" && !audio && p.audio ? tmp + ".audio" : null;
   try {
     if (embedded)
       fs.writeFileSync(
@@ -47,7 +48,7 @@ export async function render(p, output, time = null, audio = null, draft = false
         Buffer.from(p.audio.src.split(",")[1], "base64"),
         { flag: "wx" },
       );
-    audio = audio || embedded;
+    audio = options.format==="webm"?null:audio || embedded;
     await encode(p,tmp,time,audio,draft,options);
     options.signal?.throwIfAborted();
     if(!fs.statSync(tmp).size)throw Error("Empty export");

@@ -55,7 +55,7 @@ app.whenReady().then(async () => {
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (ev) => ev.preventDefault());
   const {exportQueue}=await moduleAt("export-queue.js");
-  const {probeEncoders}=await moduleAt("video-encoding.js");
+  const {probeEncoders,supportsWebMAlpha}=await moduleAt("video-encoding.js");
   let encoders;
   const scan=()=>encoders??=probeEncoders().catch(error=>{encoders=null;throw error});
   const queue=exportQueue(status=>{
@@ -74,6 +74,7 @@ app.whenReady().then(async () => {
       throw Error("Invalid sender");
     if(cmd==="vfx-frames")return (await moduleAt("vfx-media.js")).framesAsync(data);
     if(cmd==="encoders")return scan();
+    if(cmd==="webm-alpha-support")return supportsWebMAlpha();
     if(cmd==="cancel-export")return queue.cancel(data);
     if(cmd==="graphics")return app.getGPUFeatureStatus();
     if(cmd.startsWith("project-"))return projects(cmd.slice(8),data);
@@ -117,8 +118,8 @@ app.whenReady().then(async () => {
     }
     if (cmd === "open") {
       return projects("import");
-    } else if (["save", "render", "draft"].includes(cmd)) {
-      const ext = cmd === "save" ? "json" : "mp4";
+    } else if (["save", "render", "draft", "webm-alpha"].includes(cmd)) {
+      const ext = cmd === "save" ? "json" : cmd==="webm-alpha"?"webm":"mp4";
       const r = await dialog.showSaveDialog(win, {
         defaultPath: path.join(data.exportDir||"",cmd === "draft" ? "Draft.mp4" : "Scene." + ext),
         filters: [{ name: ext, extensions: [ext] }],
@@ -127,7 +128,7 @@ app.whenReady().then(async () => {
         if (cmd === "save") save(data, r.filePath);
         else {
           const {exportEncoder,exportPreset,exportArea,...project}=data;
-          const options={preset:exportPreset,workArea:!!exportArea};
+          const options={preset:exportPreset,workArea:!!exportArea,format:cmd==="webm-alpha"?"webm":undefined};
           if(exportEncoder&&exportEncoder!=="CPU"){
             if(!(await scan()).includes(exportEncoder))throw Error("Unavailable encoder. Select CPU in Settings.");
             options.encoder=exportEncoder;

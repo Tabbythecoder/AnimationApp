@@ -45,4 +45,6 @@ Effects attach to image and adjustment layers. For a nested composition, edit it
 
 On desktop, lowering preview resolution can also reduce video overlay decoding output. The editor uses half, quarter or eighth size when both source dimensions divide evenly. It may read a full batch first to discover the dimensions. Full preview and export use the original media. **Clear RAM preview** also clears prefetched video frames. The preview cache and each CPU render reader separately budget up to 64 MiB for encoded batches. The budget excludes active frames, decoded images and FFmpeg memory.
 
-WebM alpha applies to imported overlays. Video export remains MP4. Automatic object tracking and GPU effect shaders are unavailable.
+On desktop choose **Export → Render transparent WebM** for the full composition or **Work Area transparent WebM** for a range. Set the start and end in Animation first. The end marker is exclusive.
+
+The app checks the bundled VP9 encoder before opening the save dialog. Export uses CPU at the project export size and omits the composition background color. Add a background image layer to include it. Use MP4 for sound. Check the result in the target application because VP9 alpha playback depends on the decoder. Automatic object tracking and GPU effect shaders are unavailable.

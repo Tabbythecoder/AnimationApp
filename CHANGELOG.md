@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Transparent WebM export · #38
+
+- Export a full composition or Work Area as transparent VP9 WebM. Choose MP4 for audio.
+- Check the actual VP9 alpha encode path before opening the save dialog.
+- Package VP8/VP9 encoding and the WebM muxer for Linux and Windows builds.
+
 ### [Manga panels and VFX media](https://github.com/Tabbythecoder/AnimationApp/issues/34)
 
 - Split panels, grow seeded cracks and animate displacement with image textures.

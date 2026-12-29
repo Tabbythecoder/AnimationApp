@@ -245,3 +245,14 @@ All six RGBA streams produced SHA-256 `f0376426063f13130947cb8a8620aef5f72014b08
 ### Electron memory after project close
 
 One Linux diagnostic run of `node_modules/.bin/electron tests/perf/electron.cjs . sparse` on Intel UHD with 32 distinct 4K PNGs. Sampled /proc smaps_rollup for the processes reported by Electron. The last PSS samples during the ten-second idle windows after closing each project were 1250, 1227 and 1342 MiB, compared with 412 MiB before opening. After cycle three, the tab held 714 MiB and the GPU process 489 MiB of PSS. The editor image cache returned to zero entries each time. PSS apportions shared pages and includes the fixture. It does not measure VRAM or establish a leak.
+
+## Transparent export on horizontal pans (#38)
+
+Run `node tests/perf/transparent.mjs` three times per revision with Node 26.13.1 on Linux. The baseline uses the same script copied to 1c9f764. This CPU benchmark composites 30 frames at 1280 × 720 with a static translucent backing and a moving copy of the same 1024 × 576 PNG. It excludes VP9 encoding. Values are medians across runs.
+
+| Renderer | First frame ms | Warm median ms | Warm p95 ms | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| General sampler | 207.36 | 28.13 | 46.27 | 85.14 |
+| Two samples on one row | 171.63 | 19.34 | 25.90 | 82.55 |
+
+All six runs produced the same full RGBA SHA-256 digest, `235cad133b4adb54444d61f801a207a1a8114d6a76dd3e34f75063e989440ace`. The optimization applies at native scale with integer vertical placement, normal blending and no active mesh or matte. Rotated or scaled artwork still uses the general sampler. RSS is process-wide and fluctuates between runs.

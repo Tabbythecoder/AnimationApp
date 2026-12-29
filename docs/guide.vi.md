@@ -212,7 +212,7 @@ Khi đặt lớp điều chỉnh trong composition con, màu nền và các lớ
 
 **Displacement Map** lấy kênh đỏ và xanh lá của ảnh làm độ lệch ngang và dọc. Giá trị 128 giữ nguyên vị trí. Đổi **shiftX**, **shiftY** và **zoom** hoặc thay ảnh bằng **Thay nguồn** để giữ key.
 
-Thả SVG tĩnh có đường nét, hình cơ bản hoặc chuyển sắc nội bộ vào thư viện. App chuyển một lần sang PNG khi nhập, tối đa 2 MiB SVG và 16 MP. Chuyển chữ thành đường nét trước khi nhập. Bản desktop giữ độ trong suốt của overlay WebM VP8 và VP9 có cờ alpha. Video xuất vẫn là MP4.
+Thả SVG tĩnh có đường nét, hình cơ bản hoặc chuyển sắc nội bộ vào thư viện. App chuyển một lần sang PNG khi nhập, tối đa 2 MiB SVG và 16 MP. Chuyển chữ thành đường nét trước khi nhập. Bản desktop giữ độ trong suốt của overlay WebM VP8 và VP9 có cờ alpha. Dùng **Export → Render transparent WebM** để xuất cả cảnh hoặc **Work Area transparent WebM** để xuất vùng làm việc. WebM dùng VP9 trên CPU và bỏ màu nền của cảnh. Lớp ảnh nền vẫn hiển thị. Chọn MP4 khi cần âm thanh.
 
 Thả riêng một tệp WebP động vào thư viện VFX. Editor lưu các khung PNG theo thời lượng gốc. Dùng **rate** để đổi tốc độ và **Reverse** để phát ngược. Khi giảm độ phân giải preview, video có thể dùng ảnh thu nhỏ. Bản xuất vẫn đọc nguồn đầy đủ.
 

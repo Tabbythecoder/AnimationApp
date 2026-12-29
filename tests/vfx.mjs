@@ -227,3 +227,23 @@ assert.equal(ink[47],0);
  assert.throws(()=>parsePreset(JSON.stringify(pack)),/panel/);
  console.log("Panel coverage, fracture growth, displacement and preset checks OK");
 }
+
+{
+  // A top-level WebM grade must affect translucent ink exactly once.
+  const scene=project(16,9);
+  const grade={...layer("Grade",0,0),adjustment:true};
+  const exposure=effect("Exposure",grade);
+  exposure.end=100;
+  grade.effects=[exposure];
+  const pixels=Buffer.alloc(16*9*4,Buffer.from([40,60,80,128]));
+  const art={...layer("Ink",0,0),src:"data:image/png;base64,"+png({w:16,h:9,data:pixels}).toString("base64")};
+  scene.layers=[grade,art];
+  scene.height=9;scene.duration=250;scene.fps=20;
+  const render=cache=>Array.from(renderFrames(scene,null,false,undefined,cache,null,true),
+    frame=>[...frame.data.subarray(0,4)]);
+  assert.deepEqual(render(true)[0],[80,120,160,128]);
+  key(grade,0,"opacity",50);
+  assert.deepEqual(render(true)[0],[60,90,120,128]);
+  assert.deepEqual(render(true)[2],[40,60,80,128]);
+  assert.deepEqual(render(true),render(false));
+}

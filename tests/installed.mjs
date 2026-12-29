@@ -8,7 +8,7 @@ import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 const exe=path.resolve(process.argv[2]);
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"AnimationApp QA "));
-const profile=path.join(temp,"motion-manga"), project=path.join(temp,"Sample"), movie=path.join(temp,"sample.mp4");
+const profile=path.join(temp,"motion-manga"), project=path.join(temp,"Sample"), movie=path.join(temp,"sample.mp4"), webm=path.join(temp,"alpha.webm");
 const args=["--inspect=127.0.0.1:0","--user-data-dir="+profile];
 if(process.argv[3])args.push("--ozone-platform="+process.argv[3]);
 const env={...process.env,PATH:process.platform==="win32"?path.join(process.env.SystemRoot,"System32"):temp};
@@ -60,7 +60,7 @@ try{
     globalThis.qa=BrowserWindow.getAllWindows()[0].webContents;
     const pref=qa.getLastWebPreferences();
     if(!app.isPackaged||!pref.sandbox||!pref.contextIsolation||pref.nodeIntegration||app.commandLine.hasSwitch("no-sandbox"))throw Error("Unsafe or unpackaged");
-    dialog.showSaveDialog=async(_,opts)=>({filePath:opts.defaultPath.endsWith(".mp4")?${JSON.stringify(movie)}:${JSON.stringify(project)}});
+    dialog.showSaveDialog=async(_,opts)=>({filePath:opts.defaultPath.endsWith(".webm")?${JSON.stringify(webm)}:opts.defaultPath.endsWith(".mp4")?${JSON.stringify(movie)}:${JSON.stringify(project)}});
     return true;
   })()`);
   const page=code=>evaluate("qa.executeJavaScript("+JSON.stringify(code)+")");
@@ -72,6 +72,8 @@ try{
   assert(encoders.includes("libx264")&&encoders.includes("libx265"));
   await evaluate('process.mainModule.require("electron").BrowserWindow.getAllWindows()[0].setSize(1000,700);true');
   const result=await page("("+exercise.toString()+")()");
+  assert(fs.existsSync(webm));
+  assert.equal(fs.readFileSync(webm).subarray(0,4).toString("hex"),"1a45dfa3");
   const manifest=JSON.parse(fs.readFileSync(path.join(project,"scene.json")));
   const [part,base]=manifest.layers;
   assert(part.mask&&part.parent===base.id&&part.tracks.rotation.length>=2);
@@ -215,5 +217,9 @@ async function exercise(){
   await click("#modes","Animation");
   await click("#menus","Export");await click("#popup","Render MP4");
   if(!saved||!finished)throw Error("Render did not finish");
-  return "Home → import → mask → rig → timeline → VFX → save → reopen → MP4";
+  saved=false;finished=false;
+  await click("#menus","Export");await click("#popup","Render transparent WebM");
+  await until(()=>finished,"transparent WebM export");
+  if(!saved)throw Error("WebM export did not finish");
+  return "Home → import → mask → rig → timeline → VFX → save → reopen → MP4 → transparent WebM";
 }
