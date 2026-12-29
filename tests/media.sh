@@ -59,6 +59,9 @@ const decoded=execFileSync(hostFFmpeg,["-v","error","-c:v","libvpx-vp9","-i",web
 assert.equal(decoded.length,640*360*4);
 const samples=[100,250,340,610].map(x=>decoded[(180*640+x)*4+3]);
 for(const [i,a] of [0,128,192,255].entries())assert.ok(Math.abs(samples[i]-a)<=2,"alpha sample "+samples[i]+" at index "+i);
+transparentProject.workArea=[42,125];
+ink.outPoint=42;
+await render(transparentProject,path.join(dir,"range.webm"),null,null,true,{format:"webm",workArea:true});
 JS
 for codec in H.264 H.265; do
   file="$dir/$codec.mp4"
@@ -70,3 +73,7 @@ for codec in H.264 H.265; do
 done
 test "$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=codec_name,nb_read_frames:stream_tags=alpha_mode -of csv=p=0 "$dir/transparent.webm")" = "vp9,3,1"
 test -z "$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$dir/transparent.webm")"
+test "$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$dir/range.webm")" = 2
+# Only the overlay remains from the cut at 42 ms onwards.
+ffmpeg -v error -c:v libvpx-vp9 -i "$dir/range.webm" -frames:v 1 -pix_fmt rgba -f rawvideo "$dir/range.rgba"
+node -e 'const data=require("node:fs").readFileSync(process.argv[1]);require("node:assert")(data[4*(180*640+250)+3]<=2)' "$dir/range.rgba"

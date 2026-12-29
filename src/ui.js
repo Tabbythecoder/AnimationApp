@@ -1059,11 +1059,19 @@ async function saveProject(as=false,portable=false){
   }finally{saving=false;status()}
 }
 const save=()=>saveProject();
-function exportProject(cmd,exportArea=false){
+async function exportProject(cmd,exportArea=false){
   if(exportArea&&!p.workArea)throw Error("Set a work area first");
   const snapshot={...p,exportDir:prefs.output,codec:prefs.codec,quality:prefs.quality,
     exportArea,exportEncoder:cmd==="webm-alpha"?"CPU":prefs.exportEncoder,exportPreset:prefs.exportPreset};
-  if(prefs.exportEncoder==="CPU")return desktop.action(cmd,snapshot);
+  if(cmd==="webm-alpha"){
+    // Capture the selected range and project before the asynchronous probe.
+    const fixed=copyState(snapshot);
+    if(!await desktop.action("webm-alpha-support"))throw Error("This FFmpeg build cannot encode transparent VP9 WebM.");
+    const path=await desktop.action(cmd,fixed);
+    if(path)alert("Saved "+path+" · video only");
+    return path;
+  }
+  if(snapshot.exportEncoder==="CPU")return desktop.action(cmd,snapshot);
   const fixed=copyState(snapshot);
   return desktop.action(cmd,fixed).catch(error=>{
     if(!confirm(error.message+"\nRetry using CPU?"))return;
@@ -1664,11 +1672,8 @@ const menus = {
       const path = await exportProject("render");
       if (path){progress("export");alert("Saved " + path)}
     },
-    "Render transparent WebM": async()=>{
-      if(!await desktop.action("webm-alpha-support"))throw Error("This FFmpeg build cannot encode transparent VP9 WebM.");
-      const path=await exportProject("webm-alpha");
-      if(path)alert("Saved "+path+" · video only");
-    },
+    "Render transparent WebM":()=>exportProject("webm-alpha"),
+    "Work Area transparent WebM":()=>exportProject("webm-alpha",true),
   },
 };
 if (window.desktop) {

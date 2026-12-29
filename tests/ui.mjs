@@ -148,7 +148,10 @@ await editor.click("transport", "▶|");
 assert.ok(editor.ids.get("clock").textContent.startsWith("0.033"));
 console.log("Curve editing, safe transform and frame step events passed");
 const exportCalls=[];
-const exportEditor=runEditor({action:async cmd=>{
+const ranges=[];
+const exportEditor=runEditor({action:async (cmd,data)=>{
+  if(cmd==="open")return {...project(),workArea:[300,800]};
+  if(cmd==="webm-alpha")ranges.push(data);
   exportCalls.push(cmd);
   return cmd==="webm-alpha-support"?true:null;
 }});
@@ -156,3 +159,11 @@ await exportEditor.click("menus","Export");
 await exportEditor.click("popup","Render transparent WebM");
 assert.deepEqual(exportCalls,["live-start","webm-alpha-support","webm-alpha"]);
 console.log("Transparent WebM export menu checks encoder support before starting");
+await exportEditor.click("menus","File");
+await exportEditor.click("popup","Open project");
+await exportEditor.click("menus","Export");
+await exportEditor.click("popup","Work Area transparent WebM");
+assert.equal(ranges[0].exportArea,false);
+assert.equal(ranges[1].exportArea,true);
+assert.deepEqual(ranges[1].workArea,[300,800]);
+assert.equal(ranges[1].exportEncoder,"CPU");

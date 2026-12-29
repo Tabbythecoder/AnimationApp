@@ -124,6 +124,12 @@ function blendColor(mode,back,front){
   return 255*(!mode||mode==="normal"?b:mode==="multiply"?a*b:mode==="screen"?a+b-a*b:
     mode==="overlay"?(a<.5?2*a*b:1-2*(1-a)*(1-b)):mode==="darken"?Math.min(a,b):Math.max(a,b));
 }
+// Alpha is coverage. Apply blend modes only where the two layers overlap.
+function overChannel(mode,back,front,opacity,base,total){
+  const mixed=blendColor(mode,back,front);
+  const premult=opacity*(1-base)*front+opacity*base*mixed+(1-opacity)*base*back;
+  return Math.round(premult/total);
+}
 function outputWidth(p,h){
   return p.fitOutput?Math.max(2,2*Math.round(h*p.w/p.h/2)):h*16/9;
 }
@@ -157,7 +163,7 @@ function outsideClip(masks,u,v){
 
 // At native scale a horizontal pan has exactly two taps on one source
 // row. Keep the same floating-point operation order, including at the edges.
-function panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha){
+function panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha,alphaOut){
   const {left,right,top,bottom}=rect;
   for(let y=top;y<bottom;y++){
     const row=y-dy+f-oy;
@@ -172,6 +178,16 @@ function panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha){
       const r=col+1>=w?0:t*alpha*data[b+3]/255;
       if(!l&&!r)continue;
       const z=(y*W+x)*4,base=1-(l+r);
+      if(alphaOut){
+        // Match the general straight-alpha compositor, including its rounding.
+        const opacity=l+r,back=out[z+3]/255,total=opacity+back*base;
+        for(let c=0;c<3;c++){
+          const front=((l?l*data[a+c]:0)+(r?r*data[b+c]:0))/opacity;
+          out[z+c]=overChannel("normal",out[z+c],front,opacity,back,total);
+        }
+        out[z+3]=Math.round(total*255);
+        continue;
+      }
       for(let c=0;c<3;c++){
         const value=(l?l*data[a+c]:0)+(r?r*data[b+c]:0);
         out[z+c]=Math.round(value+out[z+c]*base);
@@ -191,8 +207,8 @@ export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,r
   const masks=clips&&classifyClips(clips,rect,s,dx,dy);
   if(masks===null)return;
   if(!isolate&&!masks?.length&&!matte&&!rows&&(!blend||blend==="normal")&&
-     !alphaOut&&s===1&&a===1&&!b&&!c&&d===1&&Number.isInteger(f)&&Number.isInteger(dy))
-    return panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha);
+     s===1&&a===1&&!b&&!c&&d===1&&Number.isInteger(f)&&Number.isInteger(dy))
+    return panRows(out,W,rect,data,w,h,ox,oy,dx,dy,e,f,alpha,alphaOut);
   for (let y = top; y < bottom; y++) {
     const v = (y + .5 - dy) / s;
     for (let x = left; x < right; x++) {
@@ -240,9 +256,7 @@ export function composite(out,W,H,s,dx,dy,{w,h,data,bounds,ox=0,oy=0},{m,alpha,r
         if(total){
           for(let c=0;c<3;c++){
             const back=out[z+c],front=(c===0?red:c===1?green:blue)/opacity;
-            const mixed=blendColor(blend,back,front);
-            const premult=opacity*(1-base)*front+opacity*base*mixed+(1-opacity)*base*back;
-            out[z+c]=Math.round(premult/total);
+            out[z+c]=overChannel(blend,back,front,opacity,base,total);
           }
           out[z+3]=Math.round(total*255);
         }
@@ -398,8 +412,9 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
       }else{
         const input=op.adjustment?target:raster({...op,alpha:1});
         pixels=op.fx?applyStack(input,w,h,[s,0,0,s,dx,dy],op.fx,raster):input;
-        if(grouped&&op.adjustment){
+        if((grouped||transparent)&&op.adjustment){
           target.set(mixAdjustment(input,pixels,op.alpha));
+          if(!grouped)damage={left:0,right:w,top:0,bottom:h};
           return;
         }
       }
@@ -417,12 +432,10 @@ export function* renderFrames(p, time, draft, read = decodeRaster, useCache = tr
           target[i+3]=Math.round(total*255);
           continue;
         }
-        if(transparent&&!op.adjustment){
+        if(transparent){
           const base=target[i+3]/255,total=a+base*(1-a);
           for(let k=0;k<3;k++){
-            const back=target[i+k],front=pixels[i+k],mixed=blendColor(op.blend,back,front);
-            const premult=a*(1-base)*front+a*base*mixed+(1-a)*base*back;
-            target[i+k]=Math.round(premult/total);
+            target[i+k]=overChannel(op.blend,target[i+k],pixels[i+k],a,base,total);
           }
           target[i+3]=Math.round(total*255);
           continue;

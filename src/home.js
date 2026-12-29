@@ -6,6 +6,7 @@ import {icon} from "./icons.js";
 const vi={
   "Cache Work Area":"Dựng trước vùng làm việc","Cache selected keys":"Dựng trước đoạn chọn",
   "Clear RAM preview":"Xóa bộ nhớ xem trước",
+  "Work Area transparent WebM":"Xuất WebM trong suốt vùng làm việc",
   "Work Area MP4":"Xuất MP4 vùng làm việc","Render transparent WebM":"Xuất WebM nền trong suốt","Mask workers":"Luồng xử lý mặt nạ",
   "Performance overlay":"Hiện hiệu năng","RAM preview (MiB)":"Bộ nhớ xem trước (MiB)",
   "Render queue":"Hàng đợi xuất","Rendering":"Đang xuất","Queued":"Đang chờ",

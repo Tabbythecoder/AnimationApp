@@ -4,7 +4,7 @@
 
 ### Transparent WebM export · #38
 
-- Export a full composition as VP9 WebM with alpha using the bundled FFmpeg build. Audio is omitted; MP4 remains the audio export path.
+- Export a full composition or Work Area as transparent VP9 WebM. Choose MP4 for audio.
 - Check the actual VP9 alpha encode path before opening the save dialog.
 - Package VP8/VP9 encoding and the WebM muxer for Linux and Windows builds.
 

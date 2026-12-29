@@ -146,3 +146,18 @@ test("Transparent export composites alpha on the native-scale pan path",async()=
   composite(out,1,1,1,0,0,overlay,op);
   assert.equal(out[3],192);
 });
+
+test("Transparent horizontal pans match the general sampler at soft edges",async()=>{
+  const {composite}=await import("../src/renderer.js");
+  const image={w:3,h:1,ox:1,oy:0,bounds:{x:1,y:0,width:3,height:1},
+    data:Buffer.from([28,80,200,128,255,15,39,0,89,142,255,255])};
+  for(const shift of [-1.75,0,.375,1])for(const alpha of [1,.57]){
+    const fast=Buffer.alloc(24,Buffer.from([30,110,96,117]));
+    const reference=Buffer.from(fast);
+    const op={m:[1,0,0,1,shift,0],alpha,alphaOut:true};
+    composite(fast,6,1,1,0,0,image,op);
+    // Zero displacement rows force the bilinear mesh sampler.
+    composite(reference,6,1,1,0,0,image,{...op,rows:[[0,0],[0,1]]});
+    assert.deepEqual(fast,reference);
+  }
+});

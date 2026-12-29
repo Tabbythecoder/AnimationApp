@@ -30,6 +30,8 @@ On desktop, run **Settings → Export → Check encoders**. Start with Balanced 
 
 Choose **Export → Work Area MP4** to render up to, but excluding, the end marker. Use **Render MP4** for the full video. Each job takes a snapshot, so later edits apply to future exports. You can queue three more videos. Wait for completion or cancel pending jobs before quitting.
 
+For a silent overlay, use **Export → Render transparent WebM** or **Work Area transparent WebM**. See [VFX export](vfx.md) for background and playback details.
+
 ## Command line
 
 From a [source checkout](development.md), export an embedded project with `./manga render scene.json output.mp4`. Use `./manga live sessions` to list active Live sessions. The [Vietnamese reference](guide.vi.md) includes masking, presets, retiming, compositions and optional tools.
