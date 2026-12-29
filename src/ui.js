@@ -945,6 +945,8 @@ function releaseResources(){
 }
 function teardown(){
   characters.reset();
+  clearFxControls();
+  easingField=null;
   $("left").onscroll=null;session++;clearTimeout(revisionTimer);autosavePending=false;
   play=false;loopId++;pendingEdit=null;
   multi.clear();picked.clear();undo.length=redo.length=0;
@@ -1905,10 +1907,15 @@ button($("menus"), "Search", palette).title = "Command Palette · Ctrl+P";
 button($("menus"), "Recovery", () => browse("history")).id = "recovery";
 element($("menus"), "small", "Untitled","status").id="saveState";
 const fxSliders=new Map();
+function clearFxControls(){
+  clearTrial();
+  fxSliders.clear();
+  view.ondrop=view.ondragover=null;
+}
 function refresh() {
   if(atHome)return;
   clearGuide();
-  clearTrial();fxSliders.clear();view.ondrop=view.ondragover=null;
+  clearFxControls();
   if(prop.startsWith("fx:")&&(mode!=="VFX"||!current()||!parameter(current(),prop)))prop="rotation";
   timelineDirty=true;readouts.clear();easingField=null;
   persist(); $("peek").hidden = true;$("peek").removeAttribute?.("src");

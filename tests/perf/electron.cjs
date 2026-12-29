@@ -1,4 +1,4 @@
-// Run node bundle.mjs, then electron tests/perf/electron.cjs [checkout] [scrub|sparse|vfx].
+// Run node bundle.mjs, then electron tests/perf/electron.cjs [checkout] [scrub|sparse|sparse-changing|vfx].
 const {app,BrowserWindow}=require("electron");
 const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
 const {setTimeout:sleep}=require("node:timers/promises");
@@ -12,8 +12,11 @@ async function run(){
   const marker=bundle.lastIndexOf("return {};})();");
   if(marker<0)throw Error("Build the browser copy using node bundle.mjs");
   const helper=read("driver.js").replace('download("report.json",JSON.stringify(result))','window.benchResult=result');
-  const sparse=process.argv[3]==="sparse";
-  const job="\n;(()=>{\n"+helper+"\nasync function runTest(){\n"+read(sparse?"sparse.js":process.argv[3]==="vfx"?"vfx.js":"scrub.js")+"\n}\n})();\n";
+  const changing=process.argv[3]==="sparse-changing";
+  const sparse=changing||process.argv[3]==="sparse";
+  const fixture=sparse?"sparse.js":process.argv[3]==="vfx"?"vfx.js":"scrub.js";
+  const setup=changing?'window.sparseMode="changing";':"";
+  const job=setup+"\n;(()=>{\n"+helper+"\nasync function runTest(){\n"+read(fixture)+"\n}\n})();\n";
   fs.writeFileSync(path.join(dir,"web-bundle.js"),bundle.slice(0,marker)+job+bundle.slice(marker));
   for(const file of ["browser.html","style.css","motion-manga.png"])
     fs.copyFileSync(path.join(root,file),path.join(dir,file));

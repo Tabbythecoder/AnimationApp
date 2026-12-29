@@ -130,3 +130,14 @@ try{
  }
 }finally{window.alert=notify}
 result.svg=true;
+
+// Closing a VFX project goes straight to Home without refreshing the inspector.
+check(view.ondrop&&view.ondragover&&fxSliders.size,"VFX handlers missing");
+const lastDoc=p;
+readButton("left","Blue Energy Awakening").dispatchEvent(new MouseEvent("mouseenter"));
+check(previewTrial(lastDoc)!==lastDoc,"Expected a preset preview");
+savedRevision=revision;
+await goHome();
+check(atHome&&!view.ondrop&&!view.ondragover&&!fxSliders.size,"VFX controls retained on Home");
+check(previewTrial(lastDoc)===lastDoc,"Preview retained closed project");
+result.vfxTeardown=true;

@@ -52,3 +52,7 @@
 ## #34 · VFX
 
 Đã kiểm tra cache ảnh overlay khi xuất, proxy WebM có alpha và đo PSS theo tiến trình qua ba lần đóng project. Cần tách chi phí cache giải mã của Chromium và canvas khỏi dữ liệu thử, kiểm tra nhiều video 4 MP và theo dõi lâu hơn. Xem [kết quả](PERFORMANCE_RESULTS.md).
+
+## Theo dõi bộ nhớ 4K khi đổi dự án (#40)
+
+Đã bổ sung đối chứng cùng nguồn và đổi nguồn qua ba chu kỳ, kiểm tra cache sau khi đóng và sau 10 giây nghỉ. Xem [cách đo và số liệu PSS](PERFORMANCE_AUDIT.md#closing-sparse-4k-projects-with-changing-sources-40). Tiếp theo cần đo dài hạn, phân tích bộ nhớ ảnh giải mã, canvas và đo VRAM riêng.
